@@ -1,7 +1,8 @@
 # Petrina Kinzel — Portfolio
 
-Source for the personal portfolio of Petrina Kinzel, Technical Environment
-Artist — environment art, tech-art, and the in-house tools built along the way.
+Source for the personal portfolio of Petrina Kinzel, 3D Visualisation Artist —
+real-time environments from CAD/Revit data, VR and web delivery, and the
+in-house pipeline tooling built along the way.
 
 🔗 **Live site:** https://petrina-portfolio.vercel.app
 
