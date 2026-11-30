@@ -39,7 +39,7 @@ export type PolyMind = {
   stats: { label: string; value: string }[];
   impact: { kick: string; heading: string; body: string }[];
   features: PmFeature[];
-  export: { heading: string; lead: string; points: string[] };
+  export: { heading: string; lead: string; points: string[]; images: { src: string; alt: string; caption?: string }[] };
   architecture: {
     heading: string;
     client: PmNode;
@@ -60,10 +60,10 @@ export const polymind: PolyMind = {
   lede:
     "Drop in an IFC, SketchUp, glTF, FBX, OBJ or USD file. PolyMind tells you whether the model is ready to use on each platform, and answers questions about it in plain language. The file never leaves your machine.",
   roleline: "Solo project — product, architecture and implementation.",
-  hero: "/projects/polymind-bim-data.jpg",
+  hero: "/projects/polymind-cs-overlay-1-shaded.png",
   heroAlt:
-    "PolyMind reading a building model: 3D view on the left, data panel on the right with schema, element counts, disciplines and storeys.",
-  heroCaption: "A building model, read live: structure, classification, disciplines, storeys.",
+    "PolyMind reading a building model in its shaded viewport — Flat, Wireframe, Normals, UV and Heatmap modes along the top and a live draw-call HUD.",
+  heroCaption: "A building model, read live — shaded, with wireframe, normals and heatmap a click away.",
   liveLink: { label: "Open the live app ↗", href: "https://poly-mind-two.vercel.app/" },
 
   problem: {
@@ -114,41 +114,54 @@ export const polymind: PolyMind = {
       name: "Reads the whole file, not just the mesh",
       lead: "Open any common format and PolyMind reads what is inside.",
       points: [
-        "BIM / IFC: schema, elements, disciplines, spaces, storeys",
-        "Mesh: SketchUp, glTF, FBX, OBJ and USD geometry, materials, textures, naming",
+        "BIM / IFC: schema, elements, property sets, disciplines, spaces, storeys",
+        "The sample here is IFC4 — 705 elements, 2,829 property sets, three storeys",
       ],
-      image: "/projects/polymind-bim-data.jpg",
+      image: "/projects/polymind-cs-bim-data.png",
       imageAlt:
-        "Data panel reading a model: schema, element counts, property sets, disciplines, element types and storeys.",
+        "BIM data panel — IFC4 with 705 elements and 2,829 property sets, element types and three storeys.",
     },
     {
       num: "02",
-      kicker: "Platform fit",
-      name: "Tells you if it will run on each platform",
-      lead: "A clear verdict for desktop, mobile and VR.",
+      kicker: "Inspect",
+      name: "See the model the way the renderer does",
+      lead: "Switch overlays to inspect the geometry, not just the lit preview.",
       points: [
-        "Ready, needs work, or not suitable — per target",
-        "Names the single change that unlocks the next platform",
+        "Shaded, flat, wireframe, normals, UV and polygon-density modes",
+        "Wireframe and normals surface bad geometry before it ships",
       ],
-      image: "/projects/polymind-verdict.jpg",
+      image: "/projects/polymind-cs-overlay-3-wireframe.png",
       imageAlt:
-        "Readiness panel: ready for desktop, needs optimisation for mobile and VR, with the biggest fix called out.",
+        "Wireframe overlay of the building model — the actual geometry under the shading.",
     },
     {
       num: "03",
-      kicker: "Heatmap",
-      name: "Shows what is making the scene heavy",
-      lead: "The heatmap colours the model from cheap to expensive.",
+      kicker: "Platform fit",
+      name: "Tells you if it will run on each platform",
+      lead: "A clear verdict, scored against the model's real budget.",
       points: [
-        "Dense geometry lights up in orange",
-        "Know which asset to optimise first — no guessing",
+        "One health score, capped by any critical issue — here 69/100, GEO-DEGEN",
+        "Names the single change that unlocks the next platform",
       ],
-      image: "/projects/polymind-heatmap.jpg",
+      image: "/projects/polymind-cs-health-score.png",
       imageAlt:
-        "Visibility heatmap of the building: mostly cool, with warm hotspots on the dense fixtures and window strips.",
+        "Asset health score — 69/100, judged as a large environment, capped by a GEO-DEGEN critical issue.",
     },
     {
       num: "04",
+      kicker: "Heatmap",
+      name: "Shows what is making the scene heavy",
+      lead: "The polygon-density heatmap colours the model from cheap to expensive.",
+      points: [
+        "Dense geometry lights up, so you optimise the right asset first",
+        "Here 304,536 triangles across 17 meshes, with no LODs",
+      ],
+      image: "/projects/polymind-cs-overlay-5-density.png",
+      imageAlt:
+        "Polygon-density heatmap of the building — where the triangle budget is actually spent.",
+    },
+    {
+      num: "05",
       kicker: "Grounded AI",
       name: "Answers questions, straight from the report",
       lead: "Ask what to fix first, or why a model is too heavy for mobile.",
@@ -156,9 +169,9 @@ export const polymind: PolyMind = {
         "Answers only from the model's own report",
         "Cites the rule and the exact number — never invents one",
       ],
-      image: "/projects/polymind-ai-chat.jpg",
+      image: "/projects/polymind-cs-ai-chat.png",
       imageAlt:
-        "AI chat answering 'What should I fix first?' by citing the geometry score and the exact count of open boundary edges.",
+        "Grounded AI chat answering a readiness question by citing the model's own report.",
     },
   ],
 
@@ -169,6 +182,12 @@ export const polymind: PolyMind = {
       "One-click PDF with a rendered view and the full findings",
       "Or a read-only share link",
       "Send higher-level reviewers just the important information and views",
+    ],
+    images: [
+      { src: "/projects/polymind-cs-export-pdf.png", alt: "Exported PDF view inside PolyMind, ready to download", caption: "The report, composed in-app" },
+      { src: "/projects/polymind-cs-export-viewport.png", alt: "Captured viewport view composed for the exported report", caption: "A captured viewport for the report" },
+      { src: "/projects/report-spread-1.png", alt: "Exported PDF, page 1 — overview, rendered view and project status", caption: "Exported PDF — overview & status" },
+      { src: "/projects/report-spread-2.png", alt: "Exported PDF, page 2 — BIM data and per-category metrics", caption: "Exported PDF — BIM data & metrics" },
     ],
   },
 

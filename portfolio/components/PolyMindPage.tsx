@@ -334,6 +334,17 @@ export default function PolyMindPage() {
                 </li>
               ))}
             </ul>
+
+            {p.export.images.length > 0 && (
+              <div
+                className="pm-export-grid"
+                style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "1rem", marginTop: "clamp(1.75rem, 3.5vw, 2.5rem)" }}
+              >
+                {p.export.images.map((img) => (
+                  <Figure key={img.src} src={img.src} alt={img.alt} caption={img.caption} />
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>
