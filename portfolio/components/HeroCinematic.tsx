@@ -21,6 +21,11 @@ const VR_KEYS = [1, 14, 28, 42, 56, 70, 83];
 
 gsap.registerPlugin(ScrollTrigger);
 
+/* Temporarily hidden: the bento render gallery. Flip back to true to restore it
+   in both the cinematic timeline (Act 3/4) and the reduced-motion stacked layout.
+   (Parked here so it can be moved to its own section later.) */
+const SHOW_BENTO = false;
+
 /* Fixed nav height (nav.tsx uses height: 60px). The video stage starts at this
    offset so its top meets the nav's bottom edge — hard rule, PC and mobile. */
 const NAV_H = 60;
@@ -100,8 +105,8 @@ export default function HeroCinematic() {
     const lines = [eyebrowRef.current!, titleRef.current!, subheadRef.current!];
     const heroVidWrap = heroVidWrapRef.current!;
     const vrVidWrap = vrVidWrapRef.current!;
-    const bentoEl = bentoRef.current!;
-    const cells = Array.from(bentoEl.children) as HTMLElement[];
+    const bentoEl = bentoRef.current; // null while SHOW_BENTO is false
+    const cells = bentoEl ? (Array.from(bentoEl.children) as HTMLElement[]) : [];
     const labelEls = Array.from(labelsWrapRef.current!.children) as HTMLElement[];
 
     // VR frame sequence, painted onto the canvas and scrubbed by the timeline.
@@ -140,8 +145,10 @@ export default function HeroCinematic() {
       gsap.set(textGroup, { y: "14vh" });
       gsap.set(subheadRef.current, { opacity: 0, y: 28, filter: "blur(8px)" });
       // Bento waits below the fold, blurred; VR stage hidden + slightly scaled.
-      gsap.set(bentoEl, { opacity: 0, yPercent: 60, filter: "blur(10px)" });
-      gsap.set(cells, { opacity: 0, y: 48, filter: "blur(8px)" });
+      if (bentoEl) {
+        gsap.set(bentoEl, { opacity: 0, yPercent: 60, filter: "blur(10px)" });
+        gsap.set(cells, { opacity: 0, y: 48, filter: "blur(8px)" });
+      }
       gsap.set(vrVidWrap, { autoAlpha: 0, scale: 1.08 });
       gsap.set(labelEls, { opacity: 0, y: 36, filter: "blur(8px)" });
 
@@ -149,7 +156,7 @@ export default function HeroCinematic() {
       // scrub (notably the blurred bento) onto their own compositor layers for
       // the duration of the pin. Cleared at the end of the timeline so we don't
       // leave a dozen promoted layers sitting in memory once the hero is passed.
-      const animated = [textGroup, heroVidWrap, bentoEl, ...cells, vrVidWrap, ...labelEls, ...lines];
+      const animated = [textGroup, heroVidWrap, ...(bentoEl ? [bentoEl] : []), ...cells, vrVidWrap, ...labelEls, ...lines];
       gsap.set(animated, { willChange: "transform, opacity, filter" });
 
       const HOLD = 0.5; // dwell so each beat sits placed before the next begins
@@ -159,7 +166,9 @@ export default function HeroCinematic() {
         scrollTrigger: {
           trigger: section,
           start: "top top",
-          end: isMobile ? "+=460%" : "+=620%",
+          // Shorter track when the bento acts are hidden, so the pin releases
+          // without dead scroll where those two acts used to sit.
+          end: SHOW_BENTO ? (isMobile ? "+=460%" : "+=620%") : (isMobile ? "+=320%" : "+=430%"),
           pin: stage,
           scrub: isMobile ? 0.6 : 1.1,
           ...(isMobile ? {} : { anticipatePin: 1 }),
@@ -180,28 +189,32 @@ export default function HeroCinematic() {
 
       // ── Act 3 — the bento rises onto the clean stage (no video behind) and
       //    floats gently upward as one — uniform, so spacing never collapses. ──
-      tl.to(bentoEl, { opacity: 1, yPercent: 0, filter: "blur(0px)", duration: 1.8, ease: "expo.out" }, ">");
-      tl.to(cells, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.3, stagger: 0.1, ease: "power3.out" }, "<0.1");
-      // One slow, shared upward glide (equal px for every cell) — alive, never
-      // the broken look of cells drifting into each other.
-      tl.to(cells, { y: -26, duration: 5.5, ease: "none" }, "<");
-      tl.to({}, { duration: HOLD });
+      if (bentoEl) {
+        tl.to(bentoEl, { opacity: 1, yPercent: 0, filter: "blur(0px)", duration: 1.8, ease: "expo.out" }, ">");
+        tl.to(cells, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.3, stagger: 0.1, ease: "power3.out" }, "<0.1");
+        // One slow, shared upward glide (equal px for every cell) — alive, never
+        // the broken look of cells drifting into each other.
+        tl.to(cells, { y: -26, duration: 5.5, ease: "none" }, "<");
+        tl.to({}, { duration: HOLD });
 
-      // ── Act 4 — reverse waterfall: the cells lift fully up and out, bottom
-      //    rows first, cascading to the top, clearing the way for the VR video.
-      tl.to(cells, {
-        y: "-=150",
-        opacity: 0,
-        filter: "blur(8px)",
-        duration: 1.5,
-        ease: "power2.in",
-        stagger: { each: 0.14, from: "end" },
-      }, ">");
-      tl.to(bentoEl, { opacity: 0, duration: 1.0, ease: "power2.inOut" }, ">-0.4");
+        // ── Act 4 — reverse waterfall: the cells lift fully up and out, bottom
+        //    rows first, cascading to the top, clearing the way for the VR video.
+        tl.to(cells, {
+          y: "-=150",
+          opacity: 0,
+          filter: "blur(8px)",
+          duration: 1.5,
+          ease: "power2.in",
+          stagger: { each: 0.14, from: "end" },
+        }, ">");
+        tl.to(bentoEl, { opacity: 0, duration: 1.0, ease: "power2.inOut" }, ">-0.4");
+      }
       // Mark where the VR stage reveals — the frame-scrub tween (added after the
       // timeline is built) runs from here to the end, so the walkthrough plays
-      // forward under the scrub and rewinds cleanly when you scroll back.
-      tl.addLabel("vrReveal", "<");
+      // forward under the scrub and rewinds cleanly when you scroll back. With the
+      // bento hidden, this follows Act 2 directly (">"); with it shown, it sits at
+      // the bento's final fade ("<").
+      tl.addLabel("vrReveal", bentoEl ? "<" : ">");
       tl.to(vrVidWrap, { autoAlpha: 1, scale: 1, duration: 1.4, ease: "power2.inOut" }, "<");
       tl.to({}, { duration: HOLD });
 
@@ -294,46 +307,34 @@ export default function HeroCinematic() {
               Immersive VR and web walkthroughs built from CAD and Revit, designed to feel like the finished space, running live at 70fps.
             </p>
 
-            <SectionLabel index="01" title="Selected environments" note="Real-time facility renders · TMX META" />
-            <div className="sc-bento" ref={bentoRef} style={{ marginBottom: "3.5rem" }}>
-              {bento.map((b) => (
-                <div key={b.src} className={`sc-cell sc-${b.area}`} style={{ position: "relative", overflow: "hidden", borderRadius: "4px", border: "1px solid var(--pk-border-accent)", aspectRatio: "16 / 9", background: "var(--pk-bg2)" }}>
-                  <Image src={b.src} alt={b.alt} fill sizes="(max-width: 767px) 100vw, 50vw" style={{ objectFit: "cover" }} />
+            {/* Bento temporarily hidden via SHOW_BENTO — restore to re-enable. */}
+            {SHOW_BENTO && (
+              <>
+                <SectionLabel index="01" title="Selected environments" note="Real-time facility renders · TMX META" />
+                <div className="sc-bento" ref={bentoRef} style={{ marginBottom: "3.5rem" }}>
+                  {bento.map((b) => (
+                    <div key={b.src} className={`sc-cell sc-${b.area}`} style={{ position: "relative", overflow: "hidden", borderRadius: "4px", border: "1px solid var(--pk-border-accent)", aspectRatio: "16 / 9", background: "var(--pk-bg2)" }}>
+                      <Image src={b.src} alt={b.alt} fill sizes="(max-width: 767px) 100vw, 50vw" style={{ objectFit: "cover" }} />
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </>
+            )}
 
-            <SectionLabel index="02" title="VR walkthrough" note="Revit → lit, walkable real-time · flip through the moments" />
-            {/* Sticky dwell holds the flip-deck centred and fitting the screen while
-                the visitor flips through it (move the cursor / drag / arrow keys),
-                then releases to normal flow. The deck is full-bleed (100vw, no side
-                panels), capped to the viewport minus nav clearance so it always
-                fits. overflowX stays clipped on <body> elsewhere. */}
-            <div style={{ position: "relative", height: "calc(min(67.5vw, 100svh - 140px) + 60vh)", marginBottom: "3.5rem" }}>
-              <div style={{ position: "sticky", top: 0, height: "100svh" }}>
-                <div
-                  style={{
-                    position: "absolute",
-                    top: "50%",
-                    left: "calc(50% - 50vw)",
-                    transform: "translateY(-50%)",
-                    width: "100vw",
-                    height: "min(67.5vw, 100svh - 140px)",
-                  }}
-                >
-                  <VrFlipDeck
-                    basePath="/projects/vr-frames/f-"
-                    keys={VR_KEYS}
-                    focalX={0.85}
-                    hintText="Move or drag to flip through"
-                    ariaLabel="VR walkthrough of a TMX automated logistics facility, from Revit data to a lit, walkable real-time environment — flip through its key moments"
-                    style={{ position: "absolute", inset: 0 }}
-                  />
-                </div>
-              </div>
-            </div>
+            <SectionLabel index={SHOW_BENTO ? "02" : "01"} title="VR walkthrough" note="Revit → lit, walkable real-time · scroll through the moments" />
+            {/* Sticky card stack of key moments. The component owns its own pinned
+                scroll track: finished cards fan into slivers at the top as you
+                scroll, then it releases to normal flow. Cards are centred and
+                modestly sized — deliberately not full-bleed. */}
+            <VrFlipDeck
+              basePath="/projects/vr-frames/f-"
+              keys={VR_KEYS}
+              hintText="Scroll through the walkthrough"
+              ariaLabel="VR walkthrough of a TMX automated logistics facility, from Revit data to a lit, walkable real-time environment — a flip book of its key moments"
+              style={{ marginBottom: "3.5rem" }}
+            />
 
-            <SectionLabel index="03" title="Capabilities" />
+            <SectionLabel index={SHOW_BENTO ? "03" : "02"} title="Capabilities" />
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
               {skillChips.map((l) => (
                 <span key={l} style={{ fontFamily: "var(--pk-mono)", textTransform: "uppercase", letterSpacing: "0.12em", fontSize: "13px", color: "var(--pk-accent)", border: "1px solid var(--pk-border-accent)", padding: "0.5rem 0.9rem", borderRadius: "2px" }}>
@@ -404,16 +405,19 @@ export default function HeroCinematic() {
           </div>
         </div>
 
-        {/* Bento — rises over the hero video. zIndex 2 (under text, over video). */}
-        <div style={{ position: "absolute", inset: 0, zIndex: 2, display: "flex", alignItems: "center", justifyContent: "center", padding: "clamp(6.5rem, 12vh, 9rem) clamp(1.5rem, 4vw, 3rem) clamp(2rem, 5vh, 3.5rem)", pointerEvents: "none" }}>
-          <div className="sc-bento cine-bento" ref={bentoRef} style={{ opacity: 0, width: "100%", maxWidth: "1200px", height: "100%", maxHeight: "760px" }}>
-            {bento.map((b) => (
-              <div key={b.src} className={`sc-cell sc-${b.area}`} style={{ position: "relative", overflow: "hidden", borderRadius: "4px", border: "1px solid var(--pk-border-accent)", background: "var(--pk-bg2)" }}>
-                <Image src={b.src} alt={b.alt} fill sizes="(max-width: 767px) 50vw, 33vw" style={{ objectFit: "cover" }} />
-              </div>
-            ))}
+        {/* Bento — rises over the hero video. zIndex 2 (under text, over video).
+            Temporarily hidden via SHOW_BENTO; restore to re-enable Act 3/4. */}
+        {SHOW_BENTO && (
+          <div style={{ position: "absolute", inset: 0, zIndex: 2, display: "flex", alignItems: "center", justifyContent: "center", padding: "clamp(6.5rem, 12vh, 9rem) clamp(1.5rem, 4vw, 3rem) clamp(2rem, 5vh, 3.5rem)", pointerEvents: "none" }}>
+            <div className="sc-bento cine-bento" ref={bentoRef} style={{ opacity: 0, width: "100%", maxWidth: "1200px", height: "100%", maxHeight: "760px" }}>
+              {bento.map((b) => (
+                <div key={b.src} className={`sc-cell sc-${b.area}`} style={{ position: "relative", overflow: "hidden", borderRadius: "4px", border: "1px solid var(--pk-border-accent)", background: "var(--pk-bg2)" }}>
+                  <Image src={b.src} alt={b.alt} fill sizes="(max-width: 767px) 50vw, 33vw" style={{ objectFit: "cover" }} />
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Pillar labels — hero-scale headlines pinned to the SAME bottom-left
             spot as the hero headline (same family, size, left alignment and
