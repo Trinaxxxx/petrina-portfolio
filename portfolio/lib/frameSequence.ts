@@ -142,6 +142,18 @@ export function createFrameSequence(
 
   const load = () => {
     if (started) return;
+
+    // Adaptive loading: the frame burst is a few MB of stills. On Save-Data or
+    // slow connections, don't download it — the poster underlay painted below is
+    // the graceful fallback. Mirrors useCinematicVideo's guard for the hero clip,
+    // so the two heavy hero assets back off together on constrained networks.
+    // (navigator.connection is Chromium-only; absent on iOS, where we proceed.)
+    const conn = (navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    const et = conn?.effectiveType ?? "";
+    if (conn?.saveData || et === "slow-2g" || et === "2g" || et === "3g") return;
+
     started = true;
     for (let i = 0; i < frameCount; i++) {
       const img = new Image();

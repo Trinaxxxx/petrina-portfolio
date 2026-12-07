@@ -128,21 +128,16 @@ export default function HeroCinematic() {
     const vrProxy = { f: 0 };
     const onVrResize = () => vrSeq.resize();
     window.addEventListener("resize", onVrResize);
+    // Pre-warm the frame sequence as the VR act nears. Hoisted so it can be
+    // pinned into the timeline (below) a beat before the VR reveal rather than
+    // fired at scroll 0 — the hero clip gets first call on bandwidth at page
+    // load, and the frames begin only once the visitor starts scrolling down.
+    const primeFrames = () => {
+      vrSeq.load();
+      vrSeq.resize();
+    };
 
     const ctx = gsap.context(() => {
-      // Pre-warm the frame sequence as the section's VR act nears, so frames are
-      // decoded before the bento clears — no fetch while the visitor is still up
-      // top. The timeline scrub itself (added below) drives which frame shows.
-      ScrollTrigger.create({
-        trigger: section,
-        start: "top top",
-        once: true,
-        onEnter: () => {
-          vrSeq.load();
-          vrSeq.resize();
-        },
-      });
-
       // ── Initial states ─────────────────────────────────────────────────────
       // Eyebrow + title visible, anchored low. Subhead hidden just below it.
       // Content-bearing layers (subhead, bento, labels) use `opacity` — NOT
@@ -250,6 +245,11 @@ export default function HeroCinematic() {
       // it advances the walkthrough frames without extending the timeline. Before
       // the reveal the canvas is autoAlpha 0, so the pre-reveal frame is unseen.
       const vrRevealAt = tl.labels.vrReveal ?? 0;
+      // Start fetching the frames ~2s of scrub before the reveal (never at 0, so
+      // page load only fetches the hero clip). Placed at an absolute position
+      // within the already-built timeline, so it neither extends the timeline nor
+      // disturbs the relative-positioned tweens above. load() is idempotent.
+      tl.call(primeFrames, [], Math.max(0.5, vrRevealAt - 2));
       tl.to(vrProxy, {
         f: VR_FRAMES - 1,
         ease: "none",
