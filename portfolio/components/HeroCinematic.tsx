@@ -7,6 +7,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { mediaUrl } from "@/lib/utils";
 import { useCinematicVideo } from "@/lib/useCinematicVideo";
 import VrFlipDeck from "@/components/VrFlipDeck";
+import ScrollReveal from "@/components/ScrollReveal";
 import { createFrameSequence } from "@/lib/frameSequence";
 
 /* VR walkthrough frame sequence (extracted from vr-hero.mp4): scrubbed by scroll
@@ -82,6 +83,12 @@ export default function HeroCinematic() {
   const vrCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const [reduced, setReduced] = useState(false);
+
+  // Which pillar headline is currently on stage (-1 = none). The pinned timeline
+  // flips this at each pillar's checkpoint; the active pillar is rendered as a
+  // freshly-keyed <ScrollReveal>, so remounting replays its word-by-word reveal
+  // in step with the scroll. (The timeline still owns the travel + lift-away.)
+  const [active, setActive] = useState(-1);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -219,8 +226,13 @@ export default function HeroCinematic() {
       tl.to({}, { duration: HOLD });
 
       // ── Act 5 — the pillars, hero-scale, reveal → hold → lift away. ──────────
-      labelEls.forEach((el) => {
-        tl.to(el, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, ">");
+      // Each pillar's text is a <ScrollReveal> that mounts (and so replays its
+      // word cascade) when the timeline flips `active` to its index. The outer
+      // wrap still travels + lifts under the scrub, so the choreography is
+      // unchanged; only the per-word reveal is new.
+      labelEls.forEach((el, i) => {
+        tl.call(() => setActive(i), [], ">");
+        tl.to(el, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<");
         tl.to({}, { duration: HOLD });
         tl.to(el, { opacity: 0, y: -36, filter: "blur(8px)", duration: 0.9, ease: "power2.in" }, ">");
       });
@@ -423,25 +435,27 @@ export default function HeroCinematic() {
             spot as the hero headline (same family, size, left alignment and
             1200px gutter), travelling over the VR footage. zIndex 4. */}
         <div ref={labelsWrapRef} style={{ position: "absolute", inset: 0, zIndex: 4, pointerEvents: "none" }}>
-          {labels.map((l) => (
+          {labels.map((l, i) => (
             <div key={l} style={{ opacity: 0, position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "7rem clamp(2rem, 5vw, 3rem) clamp(6.5rem, 15vh, 10rem)" }}>
               <div style={{ width: "100%", maxWidth: "1200px", margin: "0 auto" }}>
-                <span
-                  style={{
-                    display: "block",
-                    maxWidth: "820px",
-                    fontSize: "clamp(2.75rem, 7vw, 5.5rem)",
-                    fontWeight: 400,
-                    letterSpacing: "-0.025em",
-                    lineHeight: 1.04,
-                    color: "var(--pk-copper)",
-                    textAlign: "left",
-                    textWrap: "balance",
-                    textShadow: "0 2px 40px rgba(16,20,30,0.85), 0 1px 8px rgba(16,20,30,0.7)",
-                  } as React.CSSProperties}
-                >
-                  {l}
-                </span>
+                {/* Only the active pillar mounts, so remounting replays the
+                    word-by-word reveal in step with the scrub checkpoint. */}
+                {active === i && (
+                  <ScrollReveal
+                    key={i}
+                    mode="enter"
+                    effect="fade"
+                    baseRotation={0}
+                    baseOpacity={0}
+                    baseOffset={28}
+                    blurStrength={8}
+                    stagger={0.08}
+                    duration={0.9}
+                    containerClassName="pillar-reveal"
+                  >
+                    {l}
+                  </ScrollReveal>
+                )}
               </div>
             </div>
           ))}
@@ -547,6 +561,22 @@ function SharedStyles() {
       }
       @media (prefers-reduced-motion: reduce) {
         .sc-cell, .cine-sub, .cine-bento { opacity: 1 !important; }
+      }
+      /* Pillar headlines rendered through <ScrollReveal>. Match the hero
+         headline treatment exactly — same family/scale/weight/letter-spacing,
+         parchment colour, left-aligned, 820px measure, drop shadow. */
+      .pillar-reveal.scroll-reveal { margin: 0; }
+      .pillar-reveal .scroll-reveal-text {
+        display: block;
+        max-width: 820px;
+        font-size: clamp(2.75rem, 7vw, 5.5rem);
+        font-weight: 400;
+        letter-spacing: -0.025em;
+        line-height: 1.04;
+        color: var(--pk-copper);
+        text-align: left;
+        text-wrap: balance;
+        text-shadow: 0 2px 40px rgba(16,20,30,0.85), 0 1px 8px rgba(16,20,30,0.7);
       }
     `}</style>
   );

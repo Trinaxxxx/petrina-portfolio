@@ -103,9 +103,19 @@ function CTALinks({ b }: { b: Breakdown }) {
   );
 }
 
+/* First real (non-placeholder) image, used for hero + thumbnail. */
+function heroOf(b: Breakdown): MediaItem | undefined {
+  return b.media.find((m) => m.src && m.type !== "placeholder") ?? b.media[0];
+}
+
+/* Short label for the strip caption (drops subtitle-in-parens and em-dash tail). */
+function shortTitle(title: string): string {
+  return title.split(" — ")[0].split(" (")[0];
+}
+
 /* ── Mobile card ─────────────────────────────────────────── */
 function MobileCard({ b, cardRef }: { b: Breakdown; cardRef: (el: HTMLDivElement | null) => void }) {
-  const heroItem = b.media.find((m) => m.src && m.type !== "placeholder") ?? b.media[0];
+  const heroItem = heroOf(b);
   const isGif = heroItem?.src?.endsWith(".gif");
 
   return (
@@ -213,16 +223,27 @@ function BreakdownDetail({ b }: { b: Breakdown }) {
 export default function TechnicalBreakdowns() {
   const [selectedSlug, setSelectedSlug] = useState(breakdowns[0].slug);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [showHint, setShowHint] = useState(false);
   const rightPanelRef = useRef<HTMLDivElement>(null);
+  const scrollStripRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const selected = breakdowns.find((b) => b.slug === selectedSlug)!;
 
-  // On mount, read URL hash and pre-select the matching breakdown
+  // On mount, read URL hash and pre-select the matching breakdown.
   useEffect(() => {
     const slug = window.location.hash.slice(1);
-    if (slug && breakdowns.find((b) => b.slug === slug)) {
-      setSelectedSlug(slug);
-    }
+    const idx = breakdowns.findIndex((b) => b.slug === slug);
+    if (idx < 0) return;
+    setSelectedSlug(breakdowns[idx].slug);
+    setActiveIndex(idx);
+    // Align the mobile strip to the hash card and undo the browser's vertical
+    // anchor jump (it scrolls the slug-id card into view, sliding the hero
+    // under the sticky header and leaving the strip out of sync).
+    requestAnimationFrame(() => {
+      const strip = scrollStripRef.current;
+      if (strip) strip.scrollLeft = idx * strip.clientWidth;
+      window.scrollTo(0, 0);
+    });
   }, []);
 
   // Reset right panel scroll on project switch
@@ -230,23 +251,30 @@ export default function TechnicalBreakdowns() {
     rightPanelRef.current?.scrollTo({ top: 0 });
   }, [selectedSlug]);
 
-  // IntersectionObserver for mobile dot pagination
-  useEffect(() => {
-    const observers: IntersectionObserver[] = [];
-    cardRefs.current.forEach((el, i) => {
-      if (!el) return;
-      const obs = new IntersectionObserver(
-        ([entry]) => { if (entry.isIntersecting) setActiveIndex(i); },
-        { threshold: 0.5 }
-      );
-      obs.observe(el);
-      observers.push(obs);
-    });
-    return () => observers.forEach((o) => o.disconnect());
-  }, []);
+  // Track the active card from the strip's horizontal scroll position. (An
+  // IntersectionObserver is unreliable here: the cards are taller than the
+  // viewport, so a card fully in view horizontally never reaches a 0.5 ratio.)
+  function onStripScroll() {
+    const strip = scrollStripRef.current;
+    if (!strip) return;
+    const i = Math.round(strip.scrollLeft / strip.clientWidth);
+    setActiveIndex((prev) => (prev === i ? prev : i));
+  }
 
+  // Temporary swipe hint: show on arrival and each time the active card changes.
+  useEffect(() => {
+    if (breakdowns.length < 2) return;
+    setShowHint(true);
+    const t = setTimeout(() => setShowHint(false), 2200);
+    return () => clearTimeout(t);
+  }, [activeIndex]);
+
+  // Horizontal-only scroll — moving the card into view with scrollIntoView also
+  // nudges the page vertically, sliding the hero under the sticky header. Scroll
+  // the strip's own scrollLeft instead so the vertical position is left alone.
   function scrollToCard(i: number) {
-    cardRefs.current[i]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" });
+    const strip = scrollStripRef.current;
+    if (strip) strip.scrollTo({ left: i * strip.clientWidth, behavior: "smooth" });
   }
 
   return (
@@ -256,14 +284,8 @@ export default function TechnicalBreakdowns() {
         .tb-tablet  { display: none; }
         .tb-desktop { display: none; }
         .tb-scroll::-webkit-scrollbar { display: none; }
-        @keyframes swipe-nudge {
-          0%   { transform: translateX(0); opacity: 1; }
-          30%  { transform: translateX(6px); opacity: 1; }
-          60%  { transform: translateX(0); opacity: 1; }
-          80%  { transform: translateX(4px); opacity: 0.6; }
-          100% { transform: translateX(0); opacity: 0.3; }
-        }
-        .tb-swipe-hint { animation: swipe-nudge 1.4s ease-in-out 0.8s 2 forwards; }
+        .tb-hint { transition: opacity 0.4s ease; pointer-events: none; }
+        .tb-thumb { transition: width 0.2s, height 0.2s, opacity 0.2s, border-color 0.2s; }
         .tb-left-btn {
           display: block; width: 100%; text-align: left;
           background: none; border: none; cursor: pointer;
@@ -296,28 +318,54 @@ export default function TechnicalBreakdowns() {
 
       {/* ── Mobile layout ── */}
       <div className="tb-mobile" style={{ borderTop: "0.5px solid var(--pk-border)" }}>
-        {/* Dots + swipe hint — sticky, always visible on arrival */}
-        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "0.75rem", padding: "0.7rem 0", borderBottom: "0.5px solid var(--pk-border)", background: "var(--pk-bg)", position: "sticky", top: "60px", zIndex: 10 }}>
-          {breakdowns.map((b, i) => (
-            <button
-              key={b.slug}
-              onClick={() => scrollToCard(i)}
-              aria-label={`Go to ${b.title}`}
-              style={{ width: "6px", height: "6px", borderRadius: "3px", background: i === activeIndex ? "var(--pk-accent)" : "var(--pk-border-accent)", border: "none", cursor: "pointer", padding: 0, transition: "transform 0.2s, background 0.2s", transform: i === activeIndex ? "scaleX(3.33)" : "scaleX(1)" }}
-            />
-          ))}
-          {/* Animated nudge arrow — plays twice on load then fades out */}
-          <span
-            className="tb-swipe-hint"
-            aria-hidden="true"
-            style={{ fontFamily: "var(--pk-mono)", fontSize: "11px", color: "var(--pk-muted)", letterSpacing: "0.04em", userSelect: "none" }}
-          >
-            swipe ›
-          </span>
+        {/* Thumbnail strip + caption + swipe hint — sticky, always visible on arrival */}
+        <div style={{ padding: "0.7rem 0 0.6rem", borderBottom: "0.5px solid var(--pk-border)", background: "var(--pk-bg)", position: "sticky", top: "60px", zIndex: 10 }}>
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "0.7rem" }}>
+            {breakdowns.map((b, i) => {
+              const hero = heroOf(b);
+              const on = i === activeIndex;
+              const isGif = hero?.src?.endsWith(".gif");
+              const size = on ? "46px" : "38px";
+              return (
+                <button
+                  key={b.slug}
+                  className="tb-thumb"
+                  onClick={() => scrollToCard(i)}
+                  aria-label={`Go to ${b.title}`}
+                  aria-current={on ? "true" : undefined}
+                  style={{ width: size, height: size, borderRadius: "9px", overflow: "hidden", padding: 0, cursor: "pointer", flexShrink: 0, position: "relative", background: "var(--pk-bg3)", border: on ? "2px solid var(--pk-copper)" : "0.5px solid var(--pk-border-accent)", opacity: on ? 1 : 0.65 }}
+                >
+                  {hero?.src && !isGif && (
+                    <Image src={hero.src} alt="" fill sizes="46px" style={{ objectFit: "cover" }} />
+                  )}
+                  {hero?.src && isGif && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={hero.src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Caption — 01 / 02 · title */}
+          <div style={{ textAlign: "center", marginTop: "0.5rem", fontFamily: "var(--pk-mono)", fontSize: "10px", letterSpacing: "0.08em", color: "var(--pk-muted)" }}>
+            {String(activeIndex + 1).padStart(2, "0")} / {String(breakdowns.length).padStart(2, "0")} · {shortTitle(breakdowns[activeIndex].title)}
+          </div>
+
+          {/* Temporary swipe hint — fades in on arrival/switch, auto-hides */}
+          {breakdowns.length > 1 && (
+            <div
+              className="tb-hint"
+              aria-hidden="true"
+              style={{ position: "absolute", right: "14px", top: "calc(0.7rem + 23px)", transform: "translateY(-50%)", display: "flex", alignItems: "center", gap: "3px", fontFamily: "var(--pk-mono)", fontSize: "10px", letterSpacing: "0.06em", color: "var(--pk-copper)", background: "rgba(16,20,30,0.85)", padding: "3px 7px", borderRadius: "20px", opacity: showHint ? 1 : 0 }}
+            >
+              swipe ›
+            </div>
+          )}
         </div>
 
         {/* Scroll strip */}
-        <div className="tb-scroll" style={{ display: "flex", overflowX: "auto", scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch" as never, scrollbarWidth: "none" }}>
+        <div ref={scrollStripRef} onScroll={onStripScroll} className="tb-scroll" style={{ display: "flex", overflowX: "auto", scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch" as never, scrollbarWidth: "none" }}>
           {breakdowns.map((b, i) => (
             <MobileCard
               key={b.slug}

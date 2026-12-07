@@ -4,6 +4,27 @@ import { useState, useEffect, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { aiTools, type AiTool, type MediaItem } from "@/lib/ai-tools";
 
+/* First real (non-placeholder) image, used for the mobile thumbnail. */
+function heroOf(t: AiTool): MediaItem | undefined {
+  return t.media.find((m) => m.src && m.type !== "placeholder");
+}
+
+/* Short label for the strip caption. */
+function shortTitle(title: string): string {
+  return title.split(" — ")[0].split(" (")[0];
+}
+
+/* Initials fallback for a tool with no image yet. */
+function initials(title: string): string {
+  return shortTitle(title)
+    .split(/[\s-]+/)
+    .map((w) => w[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
 function MediaCard({ item }: { item: MediaItem }) {
   const isPlaceholder = item.type === "placeholder" || !item.src;
 
@@ -259,37 +280,54 @@ function ToolDetail({ t }: { t: AiTool }) {
 export default function AiToolsPage() {
   const [selectedSlug, setSelectedSlug] = useState(aiTools[0].slug);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [showHint, setShowHint] = useState(false);
   const rightPanelRef = useRef<HTMLDivElement>(null);
+  const scrollStripRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const selected = aiTools.find((t) => t.slug === selectedSlug)!;
 
+  // On mount, read URL hash and pre-select the matching tool.
   useEffect(() => {
     const slug = window.location.hash.slice(1);
-    if (slug && aiTools.find((t) => t.slug === slug)) {
-      setSelectedSlug(slug);
-    }
+    const idx = aiTools.findIndex((t) => t.slug === slug);
+    if (idx < 0) return;
+    setSelectedSlug(aiTools[idx].slug);
+    setActiveIndex(idx);
+    // Align the mobile strip to the hash card and undo the browser's vertical
+    // anchor jump so the card isn't left under the sticky header or out of sync.
+    requestAnimationFrame(() => {
+      const strip = scrollStripRef.current;
+      if (strip) strip.scrollLeft = idx * strip.clientWidth;
+      window.scrollTo(0, 0);
+    });
   }, []);
 
   useEffect(() => {
     rightPanelRef.current?.scrollTo({ top: 0 });
   }, [selectedSlug]);
 
-  useEffect(() => {
-    const observers: IntersectionObserver[] = [];
-    cardRefs.current.forEach((el, i) => {
-      if (!el) return;
-      const obs = new IntersectionObserver(
-        ([entry]) => { if (entry.isIntersecting) setActiveIndex(i); },
-        { threshold: 0.5 }
-      );
-      obs.observe(el);
-      observers.push(obs);
-    });
-    return () => observers.forEach((o) => o.disconnect());
-  }, []);
+  // Track the active card from the strip's horizontal scroll position (cards are
+  // taller than the viewport, so an IntersectionObserver ratio is unreliable).
+  function onStripScroll() {
+    const strip = scrollStripRef.current;
+    if (!strip) return;
+    const i = Math.round(strip.scrollLeft / strip.clientWidth);
+    setActiveIndex((prev) => (prev === i ? prev : i));
+  }
 
+  // Temporary swipe hint: show on arrival and each time the active card changes.
+  useEffect(() => {
+    if (aiTools.length < 2) return;
+    setShowHint(true);
+    const t = setTimeout(() => setShowHint(false), 2200);
+    return () => clearTimeout(t);
+  }, [activeIndex]);
+
+  // Horizontal-only scroll so tapping a thumbnail doesn't nudge the page
+  // vertically and slide the card under the sticky header.
   function scrollToCard(i: number) {
-    cardRefs.current[i]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" });
+    const strip = scrollStripRef.current;
+    if (strip) strip.scrollTo({ left: i * strip.clientWidth, behavior: "smooth" });
   }
 
   return (
@@ -299,6 +337,8 @@ export default function AiToolsPage() {
         .at-tablet  { display: none; }
         .at-desktop { display: none; }
         .at-scroll::-webkit-scrollbar { display: none; }
+        .at-hint { transition: opacity 0.4s ease; pointer-events: none; }
+        .at-thumb { transition: width 0.2s, height 0.2s, opacity 0.2s, border-color 0.2s; }
         .at-left-btn {
           display: block; width: 100%; text-align: left;
           background: none; border: none; cursor: pointer;
@@ -331,13 +371,10 @@ export default function AiToolsPage() {
 
       {/* Mobile layout */}
       <div className="at-mobile" style={{ borderTop: "0.5px solid var(--pk-border)" }}>
+        {/* Thumbnail strip + caption + swipe hint — sticky */}
         <div
           style={{
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            gap: "0.75rem",
-            padding: "0.7rem 0",
+            padding: "0.7rem 0 0.6rem",
             borderBottom: "0.5px solid var(--pk-border)",
             background: "var(--pk-bg)",
             position: "sticky",
@@ -345,26 +382,50 @@ export default function AiToolsPage() {
             zIndex: 10,
           }}
         >
-          {aiTools.map((t, i) => (
-            <button
-              key={t.slug}
-              onClick={() => scrollToCard(i)}
-              aria-label={`Go to ${t.title}`}
-              style={{
-                width: "6px",
-                height: "6px",
-                borderRadius: "3px",
-                background: i === activeIndex ? "var(--pk-accent)" : "var(--pk-border-accent)",
-                border: "none",
-                cursor: "pointer",
-                padding: 0,
-                transition: "transform 0.2s, background 0.2s",
-                transform: i === activeIndex ? "scaleX(3.33)" : "scaleX(1)",
-              }}
-            />
-          ))}
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "0.7rem" }}>
+            {aiTools.map((t, i) => {
+              const hero = heroOf(t);
+              const on = i === activeIndex;
+              const size = on ? "46px" : "38px";
+              return (
+                <button
+                  key={t.slug}
+                  className="at-thumb"
+                  onClick={() => scrollToCard(i)}
+                  aria-label={`Go to ${t.title}`}
+                  aria-current={on ? "true" : undefined}
+                  style={{ width: size, height: size, borderRadius: "9px", overflow: "hidden", padding: 0, cursor: "pointer", flexShrink: 0, position: "relative", background: "var(--pk-bg3)", border: on ? "2px solid var(--pk-copper)" : "0.5px solid var(--pk-border-accent)", opacity: on ? 1 : 0.65, display: "flex", alignItems: "center", justifyContent: "center" }}
+                >
+                  {hero?.src ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={hero.src} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  ) : (
+                    <span style={{ fontFamily: "var(--pk-mono)", fontSize: "12px", letterSpacing: "0.04em", color: "var(--pk-muted)" }}>{initials(t.title)}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Caption — 01 / 02 · title */}
+          <div style={{ textAlign: "center", marginTop: "0.5rem", fontFamily: "var(--pk-mono)", fontSize: "10px", letterSpacing: "0.08em", color: "var(--pk-muted)" }}>
+            {String(activeIndex + 1).padStart(2, "0")} / {String(aiTools.length).padStart(2, "0")} · {shortTitle(aiTools[activeIndex].title)}
+          </div>
+
+          {/* Temporary swipe hint */}
+          {aiTools.length > 1 && (
+            <div
+              className="at-hint"
+              aria-hidden="true"
+              style={{ position: "absolute", right: "14px", top: "calc(0.7rem + 23px)", transform: "translateY(-50%)", display: "flex", alignItems: "center", gap: "3px", fontFamily: "var(--pk-mono)", fontSize: "10px", letterSpacing: "0.06em", color: "var(--pk-copper)", background: "rgba(16,20,30,0.85)", padding: "3px 7px", borderRadius: "20px", opacity: showHint ? 1 : 0 }}
+            >
+              swipe ›
+            </div>
+          )}
         </div>
         <div
+          ref={scrollStripRef}
+          onScroll={onStripScroll}
           className="at-scroll"
           style={{
             display: "flex",
