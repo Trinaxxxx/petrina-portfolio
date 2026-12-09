@@ -15,6 +15,7 @@ export type AiTool = {
   summary: string[];
   media: MediaItem[];
   externalLink?: { label: string; href: string };
+  caseStudyHref?: string;
 };
 
 export const aiTools: AiTool[] = [
@@ -44,24 +45,25 @@ export const aiTools: AiTool[] = [
   },
   {
     slug: "job-search-agent",
-    title: "Job-Search Agent",
-    subtitle: "Monitors studio job boards, scores roles, drafts first-pass applications",
-    tags: ["Personal Tool", "In Use", "Automation", "Python"],
+    title: "Job Matcher",
+    subtitle: "Read the shortlist, not the job board — AI job-shortlisting with an explainable, cost-aware scoring engine",
+    tags: ["Working Prototype", "Full-Stack AI", "Explainable AI", "Next.js / Gemini", "Solo Build"],
     stats: [
-      { label: "Use case", value: "Personal" },
-      { label: "Status", value: "In use" },
-      { label: "Boards", value: "Multiple" },
-      { label: "Output", value: "Scored + drafted" },
+      { label: "What it does", value: "Scores + ranks + explains" },
+      { label: "Engine", value: "Keyword gate → AI read" },
+      { label: "AI pass", value: "Google Gemini" },
+      { label: "Status", value: "Working prototype" },
     ],
     summary: [
-      "Personal automation that monitors studio job boards, scores roles against my profile, and drafts tailored first-pass applications for review.",
-      "Built because manually tracking 20+ studio boards and rewriting the same cover letter sections every time was eating hours. The agent handles the monitoring and the first draft; I handle the judgment calls and the send.",
+      "An AI job-shortlisting web app. It scores every recent opening against your CV and preferences, ranks the strong fits, and tells you in plain English why each one made the list.",
+      "Two-stage by design: a free, deterministic keyword scorer reads every job, and only the best candidates earn a Gemini deep read. Careful-read accuracy without paying to AI-read the whole board. Every score opens a \"why?\", the AI stage never breaks a search, and keys are bring-your-own, encrypted at rest.",
     ],
     media: [
-      { src: "", alt: "Agent dashboard — scored role matches with source links", type: "placeholder" },
-      { src: "", alt: "Draft output — first-pass application for review", type: "placeholder" },
-      { src: "", alt: "Scoring breakdown — how roles are ranked against profile", type: "placeholder" },
-      { src: "", alt: "Board monitor — new listings since last run", type: "placeholder" },
+      { src: "/projects/job-matcher-why.png", alt: "Expanded \"why?\" — AI summary plus the keyword scoring breakdown for one role", type: "image" },
+      { src: "/projects/job-matcher-results.png", alt: "Ranked results — the shortlist with fit scores and AI / keyword tiers", type: "image" },
+      { src: "/projects/job-matcher-dashboard.png", alt: "Dashboard — pipeline funnel and stats", type: "image" },
+      { src: "/projects/job-matcher-profile.png", alt: "Profile — the CV and questionnaire that drive the scoring", type: "image" },
     ],
+    caseStudyHref: "/ai-tools/job-matcher",
   },
 ];
