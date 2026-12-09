@@ -466,22 +466,21 @@ export default function Projects() {
 
     const ctx = gsap.context(() => {
       if (!reduced) {
-        // Each row rises and un-blurs as it enters — a reveal per row, not one
-        // uniform fade over the whole section.
+        // Distinct gesture from the rest of the site: the card does a quick, clean
+        // fade (no blur), while the render wipes in from the left via clip-path —
+        // an image-reveal, not the staggered blur-fade used elsewhere.
         cards.forEach((card) => {
-          gsap.set(card, { autoAlpha: 0, y: 44, filter: "blur(8px)" });
+          const media = card.querySelector<HTMLElement>(".media-masonry, .media-tall-right, .media-fill-grid");
+          gsap.set(card, { autoAlpha: 0, y: 24 });
+          if (media) gsap.set(media, { clipPath: "inset(0 100% 0 0)" });
           ScrollTrigger.create({
             trigger: card,
             start: "top 82%",
             once: true,
-            onEnter: () =>
-              gsap.to(card, {
-                autoAlpha: 1,
-                y: 0,
-                filter: "blur(0px)",
-                duration: 0.9,
-                ease: "expo.out",
-              }),
+            onEnter: () => {
+              gsap.to(card, { autoAlpha: 1, y: 0, duration: 0.55, ease: "power3.out" });
+              if (media) gsap.to(media, { clipPath: "inset(0 0% 0 0)", duration: 0.9, ease: "power4.inOut" });
+            },
           });
         });
       }
@@ -529,22 +528,11 @@ export default function Projects() {
         style={{
           fontSize: "var(--text-h2)",
           fontWeight: 300,
-          marginBottom: "0.85rem",
+          marginBottom: "2.5rem",
         }}
       >
         Selected projects
       </h2>
-      <p
-        style={{
-          color: "var(--pk-muted)",
-          fontSize: "var(--text-lead)",
-          lineHeight: 1.5,
-          maxWidth: "48ch",
-          marginBottom: "3rem",
-        }}
-      >
-        Environments, tools, and the optimisation work behind them.
-      </p>
 
       <div
         ref={listRef}

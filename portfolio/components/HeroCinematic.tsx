@@ -13,12 +13,12 @@ import { createFrameSequence } from "@/lib/frameSequence";
 /* VR walkthrough frame sequence (extracted from vr-hero.mp4): scrubbed by scroll
    so it reads as "playing" without a <video>'s autoplay fragility, and stays
    reduced-motion-safe since the motion is user-driven. */
-const VR_FRAMES = 83;
+const VR_FRAMES = 156;
 
 /* The key moments the reduced-motion layout flips through — seven beats spread
-   across the 83-frame walkthrough (entry → reveal → interior → final). Tune these
+   across the 156-frame walkthrough (entry → reveal → interior → final). Tune these
    indices to land on the strongest stills rather than even spacing. */
-const VR_KEYS = [1, 14, 28, 42, 56, 70, 83];
+const VR_KEYS = [1, 27, 53, 79, 104, 130, 156];
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -30,6 +30,34 @@ const SHOW_BENTO = false;
 /* Fixed nav height (nav.tsx uses height: 60px). The video stage starts at this
    offset so its top meets the nav's bottom edge — hard rule, PC and mobile. */
 const NAV_H = 60;
+
+/* Adaptive hero clip. Capable devices on a good connection get the full-quality
+   1600×900 original; low-spec or constrained devices get the lighter 1280×720
+   encode (~4MB vs ~10MB). Decided post-mount — navigator is unavailable during
+   SSR — so the <source> in markup stays the lite file as a safe default. */
+const HERO_VIDEO_HQ = "projects/hero-bg.mp4"; // 1600×900, ~10MB
+const HERO_VIDEO_LITE = "projects/hero-bg-lite.mp4"; // 1280×720, ~4MB
+
+function wantsHighQualityVideo(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const nav = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string; downlink?: number };
+    deviceMemory?: number;
+  };
+  const conn = nav.connection;
+  // Network signals (Chromium only; absent on Safari/Firefox, where we skip them).
+  if (conn?.saveData) return false;
+  const et = conn?.effectiveType ?? "";
+  if (et && et !== "4g") return false; // 2g / 3g / slow-2g → lite
+  if (typeof conn?.downlink === "number" && conn.downlink > 0 && conn.downlink < 5) return false; // <5 Mbps → lite
+  // Device signals. hardwareConcurrency is broadly available (incl. iOS);
+  // deviceMemory is Chromium only. A low core count or <4GB RAM → lite.
+  const cores = navigator.hardwareConcurrency ?? 0;
+  if (cores && cores < 4) return false;
+  const mem = nav.deviceMemory ?? 0;
+  if (mem && mem < 4) return false;
+  return true; // capable device on a good (or unknown) connection → HQ original
+}
 
 /* Bento of TMX stills — five new TMX META facility renders lead, three existing
    TMX stills round it out. All 16:9, cropped to fit each cell via object-fit. */
@@ -51,14 +79,6 @@ const labels = ["3D environment visualisation", "Real-time environment productio
 /* Skill chips beside the VR footage — the concrete competencies behind the pillars. */
 const skillChips = ["3D Environment Visualisation", "Real-Time Production", "VR + Web Experiences", "Collaborative Design Review", "AI-Assisted Pipelines"];
 
-/* Proof rail — the three hardest numbers on the site. Relocated out of the hero
-   cinematic into a static landing band so they stay visible without dead scroll. */
-const proof = [
-  { metric: "96.5%", label: "poly reduction, 27ms → 7ms frame time", href: "#work" },
-  { metric: "3mo → 1wk", label: "environment pipeline, GPT-assisted tooling", href: "#ai-work" },
-  { metric: "200+", label: "stakeholders, live VR launch event", href: "#achievements" },
-];
-
 export default function HeroCinematic() {
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -74,7 +94,10 @@ export default function HeroCinematic() {
 
   // Hero background clip — plays immediately (above the fold).
   const heroVideoRef = useRef<HTMLVideoElement>(null);
-  const { ready: heroReady } = useCinematicVideo(heroVideoRef, { autoStart: true });
+  // autoStart is off so the clip isn't fetched before the capability check below
+  // picks which file to load — otherwise a capable device would fetch the lite
+  // <source> first, then swap to HQ (a double download).
+  const { ready: heroReady, start: startHeroVideo } = useCinematicVideo(heroVideoRef, { autoStart: false });
 
   // VR act — a scroll-scrubbed frame sequence (not a <video>): the GSAP timeline
   // paints frames onto this canvas as the pinned stage scrubs through the VR act,
@@ -107,6 +130,12 @@ export default function HeroCinematic() {
     }
 
     const isMobile = window.matchMedia("(max-width: 767px)").matches;
+
+    // Pick the hero clip for this device, then start it (poster holds until it
+    // plays). Capable → HQ original; low-spec/constrained → lite encode.
+    const hv = heroVideoRef.current;
+    if (hv) hv.src = mediaUrl(wantsHighQualityVideo() ? HERO_VIDEO_HQ : HERO_VIDEO_LITE);
+    startHeroVideo();
 
     const textGroup = textGroupRef.current!;
     const lines = [eyebrowRef.current!, titleRef.current!, subheadRef.current!];
@@ -263,7 +292,8 @@ export default function HeroCinematic() {
       vrSeq.destroy();
       ctx.revert();
     };
-  }, []);
+    // startHeroVideo is a stable useCallback, so this still runs once on mount.
+  }, [startHeroVideo]);
 
   const heroVideoEl = (
     <video
@@ -287,7 +317,8 @@ export default function HeroCinematic() {
         transition: "opacity 1200ms ease",
       }}
     >
-      <source src={mediaUrl("projects/hero-bg.mp4")} type="video/mp4" />
+      {/* Safe default for no-JS / SSR; the effect swaps in HQ on capable devices. */}
+      <source src={mediaUrl(HERO_VIDEO_LITE)} type="video/mp4" />
     </video>
   );
 
@@ -357,7 +388,6 @@ export default function HeroCinematic() {
           </div>
           <SharedStyles />
         </section>
-        <ProofBand />
       </>
     );
   }
@@ -463,7 +493,6 @@ export default function HeroCinematic() {
       </div>
 
       <SharedStyles />
-      <ProofBand />
     </section>
   );
 }
@@ -478,42 +507,6 @@ function SectionLabel({ index, title, note }: { index: string; title: string; no
       {note && (
         <span style={{ fontFamily: "var(--pk-mono)", fontSize: "11px", color: "var(--pk-muted)", letterSpacing: "0.06em", marginLeft: "auto", textAlign: "right" }}>{note}</span>
       )}
-    </div>
-  );
-}
-
-/* Static proof band — the three hardest numbers, relocated from the hero so they
-   land right after the cinematic with no blank scroll. */
-function ProofBand() {
-  return (
-    <div style={{ borderTop: "1px solid var(--pk-border-accent)", borderBottom: "1px solid var(--pk-border)", background: "var(--pk-bg)" }}>
-      <div className="proof-rail" style={{ maxWidth: "1200px", margin: "0 auto" }}>
-        {proof.map((p) => (
-          <a key={p.metric} href={p.href} className="proof-item" style={{ textDecoration: "none" }}>
-            <span style={{ fontFamily: "var(--pk-mono)", fontSize: "clamp(1.2rem, 2vw, 1.6rem)", fontWeight: 500, color: "var(--pk-copper)", lineHeight: 1, display: "block", marginBottom: "0.4rem", whiteSpace: "nowrap" }}>
-              {p.metric}
-            </span>
-            <span style={{ fontSize: "12px", color: "var(--pk-muted)", lineHeight: 1.5, display: "block" }}>
-              {p.label}
-            </span>
-          </a>
-        ))}
-      </div>
-      <style>{`
-        .proof-rail { display: grid; grid-template-columns: repeat(3, 1fr); }
-        .proof-item {
-          padding: 1.5rem clamp(1.25rem, 3vw, 2rem);
-          border-left: 1px solid var(--pk-border);
-          transition: background 0.2s;
-        }
-        .proof-item:first-child { border-left: none; }
-        .proof-item:hover { background: rgba(185,208,199,0.08); }
-        @media (max-width: 640px) {
-          .proof-rail { grid-template-columns: 1fr; }
-          .proof-item { border-left: none; border-top: 1px solid var(--pk-border); }
-          .proof-item:first-child { border-top: none; }
-        }
-      `}</style>
     </div>
   );
 }

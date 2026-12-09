@@ -75,18 +75,6 @@ export default function AiWork() {
       >
         {/* Left — story + CTA */}
         <div style={{ maxWidth: "560px" }}>
-          <p
-            style={{
-              fontFamily: "var(--pk-mono)",
-              fontSize: "var(--text-label)",
-              color: "var(--pk-accent)",
-              letterSpacing: "var(--tracking-label)",
-              textTransform: "uppercase",
-              marginBottom: "0.9rem",
-            }}
-          >
-            AI-assisted tooling
-          </p>
           <h2
             style={{
               fontSize: "var(--text-feature)",
