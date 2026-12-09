@@ -113,14 +113,11 @@ export default function Achievements() {
         style={{
           fontSize: "var(--text-h2)",
           fontWeight: 300,
-          marginBottom: "0.85rem",
+          marginBottom: "2.5rem",
         }}
       >
         Key achievements
       </h2>
-      <p style={{ color: "var(--pk-muted)", fontSize: "var(--text-lead)", lineHeight: 1.5, maxWidth: "48ch", marginBottom: "3rem" }}>
-        Shipped work, industry partnerships, and the numbers behind them.
-      </p>
 
       <div
         style={{

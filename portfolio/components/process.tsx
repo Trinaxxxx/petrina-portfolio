@@ -53,14 +53,11 @@ export default function Process() {
           style={{
             fontSize: "var(--text-h2)",
             fontWeight: 300,
-            marginBottom: "0.85rem",
+            marginBottom: "2.5rem",
           }}
         >
           How I build
         </h2>
-        <p style={{ color: "var(--pk-muted)", fontSize: "var(--text-lead)", lineHeight: 1.5, maxWidth: "48ch", marginBottom: "3rem" }}>
-          The pipeline behind every environment, from brief to VR delivery.
-        </p>
 
         <div
           ref={gridRef}

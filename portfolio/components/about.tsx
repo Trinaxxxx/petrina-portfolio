@@ -13,30 +13,20 @@ const stats: Stat[] = [
   { staticDisplay: "1:1",   label: "VR scale environments" },
 ];
 
+// Three deliberate categories, not an exhaustive tool list — the way an
+// environment artist who writes her own tooling actually thinks about the work.
 const skills = [
   {
-    title: "Environment Art",
-    items: ["Modular environment design", "LOD generation & management", "Real-time scene optimisation", "Terrain & vegetation systems"],
-  },
-  {
-    title: "Pipeline & Automation",
-    items: ["Blender Python scripting", "CAD / Revit integration", "Asset management systems", "Naming conventions & QA"],
-  },
-  {
-    title: "Materials & Textures",
-    items: ["PBR material authoring", "UV mapping & atlasing", "Substance Designer / Painter", "Texture scaling & consolidation"],
+    title: "Environment Craft",
+    items: ["Modular environment design", "PBR materials & texturing", "LOD generation & optimisation", "Topology & mesh cleanup"],
   },
   {
     title: "Real-Time & VR",
-    items: ["Unity (VR delivery)", "Blender EEVEE real-time", "VR performance budgeting", "Unreal Engine 5 (R&D)"],
+    items: ["Unity VR delivery", "VR performance budgeting", "1:1 scale environments", "Blender EEVEE real-time"],
   },
   {
-    title: "DCC Tools",
-    items: ["Blender (primary)", "Maya", "Unity", "Photoshop / Illustrator"],
-  },
-  {
-    title: "Technical",
-    items: ["Topology & mesh cleanup", "BIM / engineering standards", "File format conversion", "Git / version control"],
+    title: "Pipeline Engineering",
+    items: ["Blender Python tooling", "CAD / Revit integration", "Asset & naming QA systems", "Git / version control"],
   },
 ];
 
@@ -44,14 +34,27 @@ export default function About() {
   return (
     <section
       id="about"
-      style={{ padding: "clamp(2rem, 6vw, 4rem) clamp(1.25rem, 5vw, 3rem) 0", maxWidth: "1200px", margin: "0 auto", overflowX: "clip" }}
+      style={{
+        padding: "clamp(2rem, 5vw, 3rem) clamp(1.25rem, 5vw, 3rem)",
+        maxWidth: "1200px",
+        margin: "0 auto",
+        overflowX: "clip",
+        // Fill the viewport and centre the group, so landing on About shows only
+        // About — nothing bleeds in above or below. Inline (not globals) so it is
+        // specificity-safe and hot-reloads reliably. 60px = fixed nav height.
+        minHeight: "calc(100svh - 60px)",
+        scrollMarginTop: "60px",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+      }}
     >
       {/* The composition leads with the bold bio statement (no visible heading),
           so this keeps the heading outline complete for screen readers / SEO. */}
       <h2 className="sr-only">About Petrina Kinzel</h2>
 
       {/* Bio — profile portrait beside the condensed statement */}
-      <FadeContent blur duration={900} threshold={0.1}>
+      <FadeContent duration={700} threshold={0.1}>
         <div className="about-intro" style={{ marginBottom: "2rem" }}>
           <div className="about-portrait">
             <Image

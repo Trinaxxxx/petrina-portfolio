@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* Design tokens — generated from tokens/tokens.json (single source of truth,
+   synced with Figma via Tokens Studio). Run `npm run tokens` to regenerate. */
+@import "./tokens.generated.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -53,76 +56,40 @@
    PAIRING RULE: any element whose BACKGROUND is ash/alabaster/parchment
    must set text to var(--pk-bg) (ink-black). */
 :root {
-  --background: #10141e;
-  --foreground: #dbdcdb;
-  --card: #181d29;
-  --card-foreground: #dbdcdb;
-  --popover: #181d29;
-  --popover-foreground: #dbdcdb;
-  --primary: #f7efed;
-  --primary-foreground: #10141e;
-  --secondary: #232838;
-  --secondary-foreground: #dbdcdb;
-  --muted: #181d29;
-  --muted-foreground: #9aa3b1;
-  --accent: #b9d0c7;
-  --accent-foreground: #10141e;
+  /* Semantic (shadcn) roles alias the synced --pk-* tokens, so changing a
+     token in tokens.json (or from Figma) flows through here automatically.
+     --input and --destructive are not tokenised (distinct alpha / oklch). */
+  --background: var(--pk-bg);
+  --foreground: var(--pk-text);
+  --card: var(--pk-bg2);
+  --card-foreground: var(--pk-text);
+  --popover: var(--pk-bg2);
+  --popover-foreground: var(--pk-text);
+  --primary: var(--pk-copper);
+  --primary-foreground: var(--pk-bg);
+  --secondary: var(--pk-bg3);
+  --secondary-foreground: var(--pk-text);
+  --muted: var(--pk-bg2);
+  --muted-foreground: var(--pk-muted);
+  --accent: var(--pk-accent);
+  --accent-foreground: var(--pk-bg);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: rgba(185, 208, 199, 0.1);
+  --border: var(--pk-border);
   --input: rgba(185, 208, 199, 0.14);
-  --ring: #b9d0c7;
-  --radius: 0.25rem;
-  --sidebar: #181d29;
-  --sidebar-foreground: #dbdcdb;
-  --sidebar-primary: #f7efed;
-  --sidebar-primary-foreground: #10141e;
-  --sidebar-accent: #232838;
-  --sidebar-accent-foreground: #dbdcdb;
-  --sidebar-border: rgba(185, 208, 199, 0.1);
-  --sidebar-ring: #b9d0c7;
+  --ring: var(--pk-accent);
+  --sidebar: var(--pk-bg2);
+  --sidebar-foreground: var(--pk-text);
+  --sidebar-primary: var(--pk-copper);
+  --sidebar-primary-foreground: var(--pk-bg);
+  --sidebar-accent: var(--pk-bg3);
+  --sidebar-accent-foreground: var(--pk-text);
+  --sidebar-border: var(--pk-border);
+  --sidebar-ring: var(--pk-accent);
 
-  --pk-bg: #10141e;
-  --pk-bg2: #181d29;
-  --pk-bg3: #232838;
-  --pk-border: rgba(185, 208, 199, 0.1);
-  --pk-border-accent: rgba(185, 208, 199, 0.22);
-  --pk-text: #dbdcdb;
-  --pk-heading: #f7efed;
-  --pk-muted: #9aa3b1;
-  --pk-accent: #b9d0c7;   /* ash-grey — data / tags (ink-black text when used as fill) */
-  --pk-copper: #f7efed;   /* parchment — action: CTA fills (ink-black text), links */
+  /* --pk-* colors, --radius, the type scale and the motion vars are now
+     generated into tokens.generated.css from tokens.json. Only --pk-mono stays
+     here: it wires JetBrains Mono from next/font, not a synced design value. */
   --pk-mono: var(--font-mono-custom), ui-monospace, 'JetBrains Mono', 'Fira Mono', monospace;
-
-  /* ── Type scale — one ramp the whole site reads from. Six tiers with real
-     gaps between them, so heading / lead / body / meta / label never blur into
-     one another. Inter carries text; --pk-mono (JetBrains Mono) carries the
-     labels, stats and data. Sizes in rem to respect the reader's zoom. */
-  --text-display: clamp(2.75rem, 7vw, 5.5rem);   /* hero headline */
-  --text-h2:      clamp(1.95rem, 3.6vw, 2.75rem);/* section headings */
-  --text-feature: clamp(1.5rem, 2.8vw, 2.1rem);  /* feature-panel heading (AI) */
-  --text-h3:      1.35rem;                         /* card / project titles */
-  --text-lead:    1.0625rem;                       /* 17px — section dek, bio, story */
-  --text-body:    0.9375rem;                       /* 15px — descriptive body */
-  --text-meta:    0.8125rem;                       /* 13px — dense in-card copy */
-  --text-label:   0.6875rem;                       /* 11px — mono labels, eyebrows */
-  --text-micro:   0.625rem;                         /* 10px — media-frame captions */
-
-  --leading-tight:  1.08;   /* display / large headings */
-  --leading-snug:   1.25;   /* subheads, card titles */
-  --leading-body:   1.7;    /* reading paragraphs */
-  --leading-loose:  1.85;   /* dense muted lists */
-  --tracking-display: -0.025em;
-  --tracking-tight:   -0.015em;
-  --tracking-label:    0.1em;
-
-  /* ── Motion system — exponential ease-outs, no bounce (gallery-calm).
-     One shared vocabulary so every hover/reveal on the site moves alike. */
-  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
-  --ease-out-expo:  cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 180ms;
-  --dur-mid:  320ms;
-  --dur-slow: 620ms;
 }
 
 /* On phones, lift the two reading tiers so sustained prose clears a
@@ -147,7 +114,22 @@
        sliver so no horizontal scroll appears. The layout is single-column. */
     overflow-x: hidden;
   }
-  html { scroll-behavior: smooth; }
+  html {
+    scroll-behavior: smooth;
+    /* Fixed nav is 60px (nav.tsx) — keep anchor jumps and snap landings clear
+       of it so a section's top never hides under the bar. */
+    scroll-padding-top: 60px;
+    /* Proximity (not mandatory) so the pinned hero's scrub is never hijacked —
+       sections only settle to a clean top edge once you stop near one. */
+    scroll-snap-type: y proximity;
+  }
+  /* Content sections land cleanly under the nav. The pinned hero (#walkthrough)
+     is deliberately excluded — it owns its own scrub track. */
+  #about, #work, #ai-work, #process, #achievements, #colophon, #contact {
+    scroll-snap-align: start;
+  }
+  /* (About also sets min-height: 100svh inline so it fills the screen — landing
+     on it shows only it, no hero sliver above or next heading peeking below.) */
   /* Headings share one rendering baseline — tight leading, balanced line breaks
      and optical-size selection — so every section title reads as one voice.
      Per-section inline sizes/weights still layer on top of this. */
