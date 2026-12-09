@@ -8,12 +8,6 @@ import { mediaUrl } from "@/lib/utils";
 import { useCinematicVideo } from "@/lib/useCinematicVideo";
 import VrFlipDeck from "@/components/VrFlipDeck";
 import ScrollReveal from "@/components/ScrollReveal";
-import { createFrameSequence } from "@/lib/frameSequence";
-
-/* VR walkthrough frame sequence (extracted from vr-hero.mp4): scrubbed by scroll
-   so it reads as "playing" without a <video>'s autoplay fragility, and stays
-   reduced-motion-safe since the motion is user-driven. */
-const VR_FRAMES = 156;
 
 /* The key moments the reduced-motion layout flips through — seven beats spread
    across the 156-frame walkthrough (entry → reveal → interior → final). Tune these
@@ -99,11 +93,10 @@ export default function HeroCinematic() {
   // <source> first, then swap to HQ (a double download).
   const { ready: heroReady, start: startHeroVideo } = useCinematicVideo(heroVideoRef, { autoStart: false });
 
-  // VR act — a scroll-scrubbed frame sequence (not a <video>): the GSAP timeline
-  // paints frames onto this canvas as the pinned stage scrubs through the VR act,
-  // so it reads as playing and can never freeze. Shares its core with the
-  // reduced-motion layout's ScrollScrubSequence via lib/frameSequence.
-  const vrCanvasRef = useRef<HTMLCanvasElement>(null);
+  // VR act — the walkthrough clip. Deferred fetch (primed a beat before the VR
+  // act reveals), then played from frame 0 at the reveal.
+  const vrVideoRef = useRef<HTMLVideoElement>(null);
+  const { ready: vrReady, prime: primeVr, start: startVr } = useCinematicVideo(vrVideoRef);
 
   const [reduced, setReduced] = useState(false);
 
@@ -124,8 +117,8 @@ export default function HeroCinematic() {
       // initializer would cause a hydration mismatch for reduced-motion visitors).
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setReduced(true);
-      // The VR hero becomes a scroll-scrubbed frame sequence here (not the
-      // <video>, which froze with no scrub to drive it) — see the reduced branch.
+      // The reduced-motion layout drives the VR walkthrough with its own
+      // user-paced VrFlipDeck, so the full-motion clip isn't started here.
       return;
     }
 
@@ -144,27 +137,6 @@ export default function HeroCinematic() {
     const bentoEl = bentoRef.current; // null while SHOW_BENTO is false
     const cells = bentoEl ? (Array.from(bentoEl.children) as HTMLElement[]) : [];
     const labelEls = Array.from(labelsWrapRef.current!.children) as HTMLElement[];
-
-    // VR frame sequence, painted onto the canvas and scrubbed by the timeline.
-    // Hoisted so the effect cleanup can destroy it alongside ctx.revert().
-    const vrSeq = createFrameSequence(vrCanvasRef.current!, {
-      frameCount: VR_FRAMES,
-      basePath: "/projects/vr-frames/f-",
-      poster: "/projects/hero-vr-poster.jpg",
-      focalX: isMobile ? 0.67 : 0.85,
-      autoload: false, // deferred — loaded as the VR act nears (prime trigger)
-    });
-    const vrProxy = { f: 0 };
-    const onVrResize = () => vrSeq.resize();
-    window.addEventListener("resize", onVrResize);
-    // Pre-warm the frame sequence as the VR act nears. Hoisted so it can be
-    // pinned into the timeline (below) a beat before the VR reveal rather than
-    // fired at scroll 0 — the hero clip gets first call on bandwidth at page
-    // load, and the frames begin only once the visitor starts scrolling down.
-    const primeFrames = () => {
-      vrSeq.load();
-      vrSeq.resize();
-    };
 
     const ctx = gsap.context(() => {
       // ── Initial states ─────────────────────────────────────────────────────
@@ -240,12 +212,13 @@ export default function HeroCinematic() {
         }, ">");
         tl.to(bentoEl, { opacity: 0, duration: 1.0, ease: "power2.inOut" }, ">-0.4");
       }
-      // Mark where the VR stage reveals — the frame-scrub tween (added after the
-      // timeline is built) runs from here to the end, so the walkthrough plays
-      // forward under the scrub and rewinds cleanly when you scroll back. With the
-      // bento hidden, this follows Act 2 directly (">"); with it shown, it sits at
-      // the bento's final fade ("<").
+      // The VR clip reveals here. With the bento hidden this follows Act 2
+      // directly (">"); with it shown it sits at the bento's final fade ("<").
       tl.addLabel("vrReveal", bentoEl ? "<" : ">");
+      // Begin the (already-buffered) clip from frame 0 exactly as the stage
+      // reveals, so the viewer sees it from the start. Idempotent, so scrubbing
+      // back and forth across this point won't restart it.
+      tl.call(startVr, undefined, "vrReveal");
       tl.to(vrVidWrap, { autoAlpha: 1, scale: 1, duration: 1.4, ease: "power2.inOut" }, "<");
       tl.to({}, { duration: HOLD });
 
@@ -269,31 +242,17 @@ export default function HeroCinematic() {
       // the page. (ScrollTrigger keeps the end state while scrolled past.)
       tl.set(animated, { willChange: "auto" });
 
-      // ── VR frame scrub ──────────────────────────────────────────────────────
-      // Added last, spanning the reveal → end of the already-built timeline, so
-      // it advances the walkthrough frames without extending the timeline. Before
-      // the reveal the canvas is autoAlpha 0, so the pre-reveal frame is unseen.
+      // ── Pre-warm the VR clip a beat before it reveals ────────────────────────
+      // Buffer the (deferred) clip ~2s of scrub before the reveal — never at 0, so
+      // page load fetches only the hero clip and the VR clip begins buffering once
+      // the visitor starts scrolling down. primeVr is idempotent.
       const vrRevealAt = tl.labels.vrReveal ?? 0;
-      // Start fetching the frames ~2s of scrub before the reveal (never at 0, so
-      // page load only fetches the hero clip). Placed at an absolute position
-      // within the already-built timeline, so it neither extends the timeline nor
-      // disturbs the relative-positioned tweens above. load() is idempotent.
-      tl.call(primeFrames, [], Math.max(0.5, vrRevealAt - 2));
-      tl.to(vrProxy, {
-        f: VR_FRAMES - 1,
-        ease: "none",
-        duration: Math.max(0.001, tl.duration() - vrRevealAt),
-        onUpdate: () => vrSeq.paint(vrProxy.f),
-      }, vrRevealAt);
+      tl.call(primeVr, [], Math.max(0.5, vrRevealAt - 2));
     }, section);
 
-    return () => {
-      window.removeEventListener("resize", onVrResize);
-      vrSeq.destroy();
-      ctx.revert();
-    };
-    // startHeroVideo is a stable useCallback, so this still runs once on mount.
-  }, [startHeroVideo]);
+    return () => ctx.revert();
+    // startHeroVideo/primeVr/startVr are stable useCallbacks, so this runs once.
+  }, [startHeroVideo, primeVr, startVr]);
 
   const heroVideoEl = (
     <video
@@ -322,16 +281,34 @@ export default function HeroCinematic() {
     </video>
   );
 
-  // VR walkthrough canvas — the timeline (full motion) paints frames onto it as
-  // the pinned stage scrubs through the VR act. The poster underlay behind it
-  // (in the wrap below) covers the moment before the first frame decodes.
-  const vrCanvasEl = (
-    <canvas
-      ref={vrCanvasRef}
+  // VR walkthrough clip — primed as the VR act nears, played from frame 0 at the
+  // reveal. The poster underlay behind it (in the wrap below) covers the moment
+  // before it can play.
+  const vrVideoEl = (
+    <video
+      ref={vrVideoRef}
+      className="vr-clip"
+      muted
+      loop
+      playsInline
+      preload="none"
+      poster="/projects/hero-vr-poster.jpg"
       aria-label="VR walkthrough of a TMX automated logistics facility, from Revit data to a lit, walkable real-time environment"
-      role="img"
-      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
-    />
+      style={{
+        position: "absolute",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        objectFit: "cover",
+        // Favour the right edge so the Autodesk lock-up in the bottom-right of
+        // the clip is never cropped out of the web view.
+        objectPosition: "right center",
+        opacity: vrReady ? 1 : 0,
+        transition: "opacity 1000ms ease",
+      }}
+    >
+      <source src={mediaUrl("projects/vr-hero.mp4")} type="video/mp4" />
+    </video>
   );
 
   // ── Reduced motion: no pin, no scrub — a calm stacked layout. ──────────────
@@ -413,7 +390,7 @@ export default function HeroCinematic() {
         {/* VR footage stage — poster underlay + cross-fading clip + scrim. zIndex 1. */}
         <div ref={vrVidWrapRef} style={{ position: "absolute", top: NAV_H, left: 0, right: 0, bottom: 0, zIndex: 1, background: "var(--pk-bg)" }}>
           <div className="vr-poster" style={{ position: "absolute", inset: 0, backgroundImage: "url(/projects/hero-vr-poster.jpg)", backgroundSize: "cover", backgroundPosition: "center" }} aria-hidden="true" />
-          {vrCanvasEl}
+          {vrVideoEl}
           <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: "linear-gradient(to bottom, rgba(16,20,30,0.30) 0%, rgba(16,20,30,0.12) 45%, rgba(16,20,30,0.55) 100%)" }} />
         </div>
 
@@ -551,6 +528,7 @@ function SharedStyles() {
            landscape frame in on the right-hand subject, rather than centering
            the whole frame. Tune the X% to move the focal point left/right. */
         .vr-poster { background-size: cover !important; background-position: 67% center !important; }
+        .vr-clip { object-fit: cover !important; object-position: 67% center !important; }
       }
       @media (prefers-reduced-motion: reduce) {
         .sc-cell, .cine-sub, .cine-bento { opacity: 1 !important; }
