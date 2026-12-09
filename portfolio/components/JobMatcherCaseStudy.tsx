@@ -306,7 +306,7 @@ export default function JobMatcherCaseStudy() {
             <H2>What it looks like in use.</H2>
           </FadeContent>
 
-          {/* Feature shot — the "why?" expansion */}
+          {/* Feature shot: the "why?" expansion */}
           <FadeContent duration={800} delay={60}>
             <div style={{ marginBottom: "2rem" }}>
               <Figure

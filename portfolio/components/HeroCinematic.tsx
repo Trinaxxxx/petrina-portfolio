@@ -163,6 +163,12 @@ export default function HeroCinematic() {
       gsap.set(animated, { willChange: "transform, opacity, filter" });
 
       const HOLD = 0.5; // dwell so each beat sits placed before the next begins
+      // The pillar captions (Act 5) travel over the VR footage one at a time.
+      // They get a much longer dwell than the other acts so each line sits on
+      // screen for a good stretch of scroll before the next arrives — otherwise
+      // they flick past too fast, especially on mouse-wheel / touch (big scroll
+      // steps) where the trackpad's finer steps hid it.
+      const PILLAR_HOLD = 2.2;
 
       const tl = gsap.timeline({
         defaults: { ease: "power3.out" },
@@ -171,7 +177,7 @@ export default function HeroCinematic() {
           start: "top top",
           // Shorter track when the bento acts are hidden, so the pin releases
           // without dead scroll where those two acts used to sit.
-          end: SHOW_BENTO ? (isMobile ? "+=460%" : "+=620%") : (isMobile ? "+=320%" : "+=430%"),
+          end: SHOW_BENTO ? (isMobile ? "+=560%" : "+=760%") : (isMobile ? "+=460%" : "+=620%"),
           pin: stage,
           scrub: isMobile ? 0.6 : 1.1,
           ...(isMobile ? {} : { anticipatePin: 1 }),
@@ -230,7 +236,7 @@ export default function HeroCinematic() {
       labelEls.forEach((el, i) => {
         tl.call(() => setActive(i), [], ">");
         tl.to(el, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<");
-        tl.to({}, { duration: HOLD });
+        tl.to({}, { duration: PILLAR_HOLD });
         tl.to(el, { opacity: 0, y: -36, filter: "blur(8px)", duration: 0.9, ease: "power2.in" }, ">");
       });
 

@@ -28,7 +28,6 @@ function CaseStudyNav() {
 
   const links = [
     { href: "/#about", label: "About" },
-    { href: "/#work", label: "Work" },
     { href: "/#process", label: "Process" },
     { href: "/#contact", label: "Contact" },
     { href: "https://github.com/Trinaxxxx", label: "GitHub ↗", external: true },

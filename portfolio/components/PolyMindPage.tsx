@@ -19,7 +19,6 @@ function PolyMindNav() {
   }, []);
 
   const links = [
-    { href: "/#work", label: "Work" },
     { href: "/ai-tools", label: "AI tooling" },
     { href: "/#contact", label: "Contact" },
     { href: polymind.liveLink.href, label: "Live app ↗", external: true },

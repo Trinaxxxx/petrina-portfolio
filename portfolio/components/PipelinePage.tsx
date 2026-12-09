@@ -19,7 +19,6 @@ function PipelineNav() {
   }, []);
 
   const links = [
-    { href: "/#work", label: "Work" },
     { href: "/technical-breakdowns", label: "Breakdowns" },
     { href: "/#contact", label: "Contact" },
     { href: "https://github.com/Trinaxxxx", label: "GitHub ↗", external: true },

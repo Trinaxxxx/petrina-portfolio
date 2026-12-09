@@ -3,7 +3,7 @@ import Nav from "@/components/nav";
 import JobMatcherCaseStudy from "@/components/JobMatcherCaseStudy";
 
 export const metadata: Metadata = {
-  title: "Job Matcher — AI job-shortlisting · Petrina Kinzel",
+  title: "Job Matcher · AI job-shortlisting · Petrina Kinzel",
   description:
     "Case study: Job Matcher, an AI job-shortlisting app. A cost-aware, explainable, two-stage scoring engine that ranks the roles that actually fit and tells you why.",
 };
