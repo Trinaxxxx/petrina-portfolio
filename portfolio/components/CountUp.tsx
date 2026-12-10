@@ -99,7 +99,7 @@ export default function CountUp({
         const t0 = performance.now();
         const tick = (now: number) => {
           const progress = Math.min((now - t0) / durationMs, 1);
-          // easeOutExpo — fast then settle, matches the previous spring feel.
+          // easeOutExpo, fast then settle, matches the previous spring feel.
           const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
           el.textContent = format(start + (end - start) * eased);
           if (progress < 1) {

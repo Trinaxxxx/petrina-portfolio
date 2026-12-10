@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { breakdowns, type Breakdown, type MediaItem } from "@/lib/breakdowns";
 import Lightbox from "@/components/Lightbox";
 
-function MediaCard({ item }: { item: MediaItem }) {
+function MediaCard({ item, wide }: { item: MediaItem; wide?: boolean }) {
   const [failed, setFailed] = useState(false);
   const [lightbox, setLightbox] = useState(false);
   const isGif = item.type === "gif" || item.src.endsWith(".gif");
@@ -16,7 +16,10 @@ function MediaCard({ item }: { item: MediaItem }) {
     position: "relative",
     background: "var(--pk-bg3)",
     border: "0.5px solid var(--pk-border)",
-    aspectRatio: "16/9",
+    // An odd final image spans both columns so the grid never ends on an empty
+    // cell; a wide tile keeps a 16/9-ish feel at double width via a flatter ratio.
+    gridColumn: wide ? "1 / -1" : undefined,
+    aspectRatio: wide ? "21/9" : "16/9",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -53,9 +56,13 @@ function MediaCard({ item }: { item: MediaItem }) {
 // 10 → five rows) instead of being locked to a single 2×2 block.
 function MediaGrid({ media }: { media: MediaItem[] }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gridAutoRows: "1fr", gap: "1px", background: "var(--pk-border)" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1px", background: "var(--pk-border)" }}>
       {media.map((item, i) => (
-        <MediaCard key={item.src || `placeholder-${i}`} item={item} />
+        <MediaCard
+          key={item.src || `placeholder-${i}`}
+          item={item}
+          wide={media.length % 2 === 1 && i === media.length - 1}
+        />
       ))}
     </div>
   );
@@ -197,23 +204,24 @@ function TabletCard({ b }: { b: Breakdown }) {
   );
 }
 
-/* ── Desktop row — media on one side, writing on the other, sides alternating
-   down the stack so two breakdowns read as a composed page, not a list. ── */
-function DesktopRow({ b, flip }: { b: Breakdown; flip: boolean }) {
+/* ── Desktop section — constrained intro, then the media grid full-width so the
+   artwork leads, then stats + CTA as a footer. No master-detail: with a short
+   list, showing every breakdown in full reads more complete than a picker. ── */
+function DesktopRow({ b }: { b: Breakdown }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1.15fr 0.85fr", gap: "clamp(2rem, 4vw, 4rem)", alignItems: "start" }}>
-      <div style={{ order: flip ? 2 : 1 }}>
-        <MediaGrid media={b.media} />
-      </div>
-      <div style={{ order: flip ? 1 : 2 }}>
+    <div>
+      <div style={{ maxWidth: "760px", marginBottom: "2rem" }}>
         <h2 style={{ fontSize: "clamp(1.6rem, 2.4vw, 2.2rem)", fontWeight: 400, letterSpacing: "-0.015em", marginBottom: "0.5rem", color: "var(--pk-text)", lineHeight: 1.2 }}>
           {b.title}
         </h2>
         <p style={{ fontSize: "14px", color: "var(--pk-muted)", marginBottom: "1.25rem", lineHeight: 1.5 }}>{b.subtitle}</p>
         <TagList tags={b.tags} />
         {b.summary.map((para, i) => (
-          <p key={i} style={{ fontSize: "15px", color: "var(--pk-muted)", lineHeight: 1.85, marginBottom: "1rem" }}>{para}</p>
+          <p key={i} style={{ fontSize: "15px", color: "var(--pk-muted)", lineHeight: 1.85, marginBottom: i === b.summary.length - 1 ? 0 : "1rem" }}>{para}</p>
         ))}
+      </div>
+      <MediaGrid media={b.media} />
+      <div style={{ maxWidth: "760px", marginTop: "2rem" }}>
         <StatRow stats={b.stats} />
         <CTALinks b={b} />
       </div>
@@ -390,7 +398,7 @@ export default function TechnicalBreakdowns() {
                 paddingTop: i > 0 ? "clamp(3rem, 6vw, 5rem)" : undefined,
               }}
             >
-              <DesktopRow b={b} flip={i % 2 === 1} />
+              <DesktopRow b={b} />
             </div>
           ))}
         </div>
