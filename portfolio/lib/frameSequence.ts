@@ -1,10 +1,10 @@
 /**
- * Canvas image-sequence painter — the shared core behind both the scroll-scrubbed
+ * Canvas image-sequence painter, the shared core behind both the scroll-scrubbed
  * VR hero (reduced-motion layout) and the GSAP-timeline-driven VR act (full-motion
  * cinematic). Preloads WebP stills and paints a cover-cropped frame to a <canvas>
  * on demand; a poster is painted first so the stage is never blank.
  *
- * It owns no scroll or timeline logic — the caller decides which frame to show by
+ * It owns no scroll or timeline logic, the caller decides which frame to show by
  * calling `paint(index)` or `paintProgress(0..1)`. That keeps the same decoding,
  * DPR, cover-crop and poster-fallback behavior identical across both drivers.
  */
@@ -144,7 +144,7 @@ export function createFrameSequence(
     if (started) return;
 
     // Adaptive loading: the frame burst is a few MB of stills. On Save-Data or
-    // slow connections, don't download it — the poster underlay painted below is
+    // slow connections, don't download it, the poster underlay painted below is
     // the graceful fallback. Mirrors useCinematicVideo's guard for the hero clip,
     // so the two heavy hero assets back off together on constrained networks.
     // (navigator.connection is Chromium-only; absent on iOS, where we proceed.)

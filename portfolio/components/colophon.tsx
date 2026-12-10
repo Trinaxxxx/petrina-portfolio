@@ -4,17 +4,16 @@ const stack = [
   "Next.js",
   "React",
   "TypeScript",
-  "CSS custom properties",
 ];
 
 const principles: { heading: string; body: string }[] = [
   {
     heading: "Design direction",
-    body: "The design system was decided before a line of code was written: the Ink Gallery palette, the type scale, the layout rules. The agent built inside those constraints. It didn't invent them.",
+    body: "Palette, type scale and layout rules were set before any code. The tooling built inside those constraints — it didn't invent them.",
   },
   {
     heading: "Technical ownership",
-    body: "I reviewed every change before it shipped and sent it back when it drifted. I can walk through the architecture and the decisions behind it.",
+    body: "I reviewed every change before it shipped and can walk through the architecture and the decisions behind it.",
   },
 ];
 
@@ -73,9 +72,9 @@ export default function Colophon() {
             marginBottom: "2.75rem",
           }}
         >
-          I ran this portfolio like a production job: scope the task, direct
-          the tool, review the output, refine. I set the direction and made
-          every call.
+          I ran this portfolio like a production job — scoped the work,
+          directed the tooling, reviewed every change. The direction and the
+          calls were mine.
         </p>
 
         <div className="colo-grid">
@@ -105,20 +104,6 @@ export default function Colophon() {
             </div>
           ))}
         </div>
-
-        <p
-          style={{
-            fontSize: "var(--text-body)",
-            color: "var(--pk-text)",
-            lineHeight: 1.75,
-            maxWidth: "640px",
-            marginTop: "2.75rem",
-          }}
-        >
-          Same discipline I brought to asset optimisation and production
-          workflows at TMX. I treat a site as a system, not a surface: how it's
-          built, hosted and holds up, not just how it looks.
-        </p>
 
         <div
           style={{

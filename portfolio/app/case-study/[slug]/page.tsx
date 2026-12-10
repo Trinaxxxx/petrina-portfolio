@@ -18,20 +18,20 @@ export async function generateMetadata({
   const { slug } = await params;
   if (slug === PIPELINE_SLUG) {
     return {
-      title: `${pipelinex.title} — ${pipelinex.subtitle} | Petrina Kinzel`,
+      title: `${pipelinex.title} · ${pipelinex.subtitle} | Petrina Kinzel`,
       description: pipelinex.problem.body[0],
     };
   }
   if (slug === POLYMIND_SLUG) {
     return {
-      title: `${polymind.title} — ${polymind.subtitle} | Petrina Kinzel`,
+      title: `${polymind.title} · ${polymind.subtitle} | Petrina Kinzel`,
       description: polymind.lede,
     };
   }
   const study = getCaseStudy(slug);
   if (!study) return {};
   return {
-    title: `${study.title} — ${study.subtitle} | Petrina Kinzel`,
+    title: `${study.title} · ${study.subtitle} | Petrina Kinzel`,
     description: study.summary,
   };
 }

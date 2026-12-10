@@ -29,7 +29,7 @@ export default function AiWork() {
     }
 
     const ctx = gsap.context(() => {
-      // Bars grow from zero on a left origin — the duration-collapse story told
+      // Bars grow from zero on a left origin, the duration-collapse story told
       // kinetically; each shorter bar also settles faster, reinforcing it.
       gsap.set(rows, { autoAlpha: 0, y: 24 });
       gsap.set(fills, { scaleX: 0, transformOrigin: "left center" });
@@ -73,7 +73,7 @@ export default function AiWork() {
           alignItems: "center",
         }}
       >
-        {/* Left — story + CTA */}
+        {/* Left, story + CTA */}
         <div style={{ maxWidth: "560px" }}>
           <h2
             style={{
@@ -97,7 +97,7 @@ export default function AiWork() {
             manual work. I paired with GPT to write the Blender Python for
             it, tool by tool, until the repetition was gone. That pipeline
             now runs at studio scale, with two more AI-built tools in
-            production behind it — proof that artists can prototype the
+            production behind it, proof that artists can prototype the
             tooling that actually fits our workflow.
           </p>
           <a
@@ -117,7 +117,7 @@ export default function AiWork() {
           </a>
         </div>
 
-        {/* Right — shrinking-bar timeline: bar length maps to duration */}
+        {/* Right, shrinking-bar timeline: bar length maps to duration */}
         <div className="ai-teaser-timeline" ref={timelineRef}>
           {timeline.map((t, i) => {
             // Bar width tracks the duration on a log scale (90 days = full width)

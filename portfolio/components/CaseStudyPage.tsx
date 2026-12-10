@@ -28,7 +28,6 @@ function CaseStudyNav() {
 
   const links = [
     { href: "/#about", label: "About" },
-    { href: "/#work", label: "Work" },
     { href: "/#process", label: "Process" },
     { href: "/#contact", label: "Contact" },
     { href: "https://github.com/Trinaxxxx", label: "GitHub ↗", external: true },
@@ -769,11 +768,10 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
                   {img.caption && (
                     <div
                       style={{
-                        fontFamily: "var(--pk-mono)",
-                        fontSize: "11px",
+                        fontSize: "13px",
                         color: "var(--pk-muted)",
-                        letterSpacing: "0.08em",
-                        padding: "0.6rem 0.75rem",
+                        lineHeight: 1.6,
+                        padding: "0.7rem 0.85rem",
                         borderTop: "0.5px solid var(--pk-border)",
                       }}
                     >
@@ -799,11 +797,10 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
                 {img.caption && (
                   <div
                     style={{
-                      fontFamily: "var(--pk-mono)",
-                      fontSize: "11px",
+                      fontSize: "13px",
                       color: "var(--pk-muted)",
-                      letterSpacing: "0.08em",
-                      padding: "0.6rem 0.75rem",
+                      lineHeight: 1.6,
+                      padding: "0.7rem 0.85rem",
                       borderTop: "0.5px solid var(--pk-border)",
                     }}
                   >
@@ -958,19 +955,19 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
             </div>
           </FadeContent>
 
-          {/* Comparison GIF */}
-          <div
-            style={{
-              width: "100%",
-              background: "var(--pk-bg3)",
-              border: "0.5px solid var(--pk-border)",
-              overflow: "hidden",
-              marginTop: "3rem",
-              marginBottom: "0.75rem",
-            }}
-          >
-            {study.results.gif ? (
-              <>
+          {/* Comparison GIF — only rendered when real media exists; no placeholder shown */}
+          {study.results.gif && (
+            <>
+              <div
+                style={{
+                  width: "100%",
+                  background: "var(--pk-bg3)",
+                  border: "0.5px solid var(--pk-border)",
+                  overflow: "hidden",
+                  marginTop: "3rem",
+                  marginBottom: "0.75rem",
+                }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={study.results.gif}
@@ -978,37 +975,19 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
                   loading="lazy"
                   style={{ width: "100%", display: "block" }}
                 />
-              </>
-            ) : (
+              </div>
               <div
                 style={{
-                  width: "100%",
-                  aspectRatio: "16 / 9",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "var(--pk-muted)",
                   fontFamily: "var(--pk-mono)",
                   fontSize: "11px",
-                  letterSpacing: "0.06em",
-                  textTransform: "uppercase",
-                  opacity: 0.7,
+                  color: "var(--pk-muted)",
+                  letterSpacing: "0.08em",
                 }}
               >
-                Comparison placeholder
+                {study.results.gifAlt}
               </div>
-            )}
-          </div>
-          <div
-            style={{
-              fontFamily: "var(--pk-mono)",
-              fontSize: "11px",
-              color: "var(--pk-muted)",
-              letterSpacing: "0.08em",
-            }}
-          >
-            {study.results.gifAlt}
-          </div>
+            </>
+          )}
         </div>
       </section>
 

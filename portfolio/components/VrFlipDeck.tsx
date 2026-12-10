@@ -6,12 +6,12 @@ import { useEffect, useRef, useState } from "react";
  * A sticky stacked-card deck of VR key moments. The active card is full-size and
  * centred; finished cards collapse into a fanned stack of thin slivers at the top
  * (each tilted slightly back), and the next card rises from the bottom. Scrolling
- * through the pinned section advances which card is active — a calm "sticky card"
+ * through the pinned section advances which card is active, a calm "sticky card"
  * scroll (the Framer pattern), built from stills.
  *
  * The component owns its own pinned scroll track: a tall track with a sticky,
  * viewport-tall stage. Scroll progress drives the stack, so the motion is entirely
- * user-driven — nothing auto-plays — which keeps it honoured under
+ * user-driven, nothing auto-plays, which keeps it honoured under
  * prefers-reduced-motion.
  */
 interface Props {

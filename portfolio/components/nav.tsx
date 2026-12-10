@@ -6,7 +6,6 @@ import Link from "next/link";
 const links = [
   { href: "/", label: "Home" },
   { href: "/technical-breakdowns", label: "Breakdowns" },
-  { href: "/#work", label: "Work" },
   { href: "/ai-tools", label: "AI Tools" },
   { href: "/#contact", label: "Contact" },
   { href: "https://github.com/Trinaxxxx", label: "GitHub ↗", external: true },

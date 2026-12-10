@@ -34,7 +34,7 @@ const projects: Project[] = [
     title: "Multi-Platform Spatial Environments (VR, Web & Render)",
     tags: ["VR", "Web", "Render", "Real-Time", "Live Event"],
     featured: false,
-    goal: "One build, three platforms — VR, web, and offline render — for an international launch in Bangkok.",
+    goal: "One build, three platforms, VR, web, and offline render, for an international launch in Bangkok.",
     role: "Technical lead: build, optimisation, and on-site delivery.",
     results: [
       ["Platform", "VR · Web · Render"],
@@ -48,30 +48,30 @@ const projects: Project[] = [
       "Coached the presenters through live VR delivery",
     ],
     outcome: "Five days of live demos, zero technical failures.",
-    // Curated 6 for the preview wall (2×3 fill grid) — full set lives in the
+    // Curated 6 for the preview wall (2×3 fill grid), full set lives in the
     // breakdown. Variety: two aerials, two workshop interiors, a real-time
     // detail, and a VR sandbox shot.
     media: [
-      { src: "/projects/tmx-meta-1.webp", alt: "TMX automated facility — exterior aerial with exposed high-bay racking" },
-      { src: "/projects/tmx-meta-3.webp", alt: "TMX facility — aerial view with multi-storey car park" },
-      { src: "/projects/tmx-meta-4.webp", alt: "TMX workshop interior — vehicle alignment-hoist bays" },
-      { src: "/projects/tmx-meta-5.webp", alt: "TMX workshop interior — service vehicle line-up" },
-      { src: "/projects/tmx-meta-2.webp", alt: "TMX facility — top-down site plan" },
-      { src: "/projects/tmx-p2-2.png", alt: "TMX VR environment — real-time environment detail" },
-      { src: "/projects/tmx-p1-1.png", alt: "TMX VR environment — sandbox project 1" },
-      { src: "/projects/tmx-p2-1.png", alt: "TMX VR environment — sandbox project 2" },
+      { src: "/projects/tmx-meta-1.webp", alt: "TMX automated facility, exterior aerial with exposed high-bay racking" },
+      { src: "/projects/tmx-meta-3.webp", alt: "TMX facility, aerial view with multi-storey car park" },
+      { src: "/projects/tmx-meta-4.webp", alt: "TMX workshop interior, vehicle alignment-hoist bays" },
+      { src: "/projects/tmx-meta-5.webp", alt: "TMX workshop interior, service vehicle line-up" },
+      { src: "/projects/tmx-meta-2.webp", alt: "TMX facility, top-down site plan" },
+      { src: "/projects/tmx-p2-2.png", alt: "TMX VR environment, real-time environment detail" },
+      { src: "/projects/tmx-p1-1.png", alt: "TMX VR environment, sandbox project 1" },
+      { src: "/projects/tmx-p2-1.png", alt: "TMX VR environment, sandbox project 2" },
     ],
     mediaLayout: "fill-grid",
     caseStudy: "/technical-breakdowns#tmx",
   },
   {
     num: "02",
-    title: "Blender Automation Pipeline — Asset Processing",
+    title: "Blender Automation Pipeline: Asset Processing",
     tags: ["CAD/Revit", "Pipeline", "Python"],
     featured: false,
     hidden: true,
-    goal: "Take the repetition out of CAD-to-environment conversion — asset replacement, materials, cleanup, and organisation, all in one pass.",
-    role: "Sole tool developer — designed, built, and shipped the addon suite.",
+    goal: "Take the repetition out of CAD-to-environment conversion, asset replacement, materials, cleanup, and organisation, all in one pass.",
+    role: "Sole tool developer, designed, built, and shipped the addon suite.",
     results: [
       ["Impact", "40–60% time saved"],
       ["Scale", "100s of assets"],
@@ -85,13 +85,13 @@ const projects: Project[] = [
     ],
     outcome: "Adopted across studio production. Setup that used to take days runs in minutes.",
     media: [
-      { src: "/projects/pipeline-ui.png", alt: "PipelineX Blender plugin — full UI panel" },
-      { src: "", alt: "Collection Organizer — tool demo", type: "placeholder" as const },
-      { src: "", alt: "Revit Asset Replacer — script walkthrough", type: "placeholder" as const },
-      { src: "", alt: "Scene cleanup — before / after", type: "placeholder" as const },
-      { src: "", alt: "Material assignment — batch automation", type: "placeholder" as const },
+      { src: "/projects/pipeline-ui.png", alt: "PipelineX Blender plugin, full UI panel" },
+      { src: "", alt: "Collection Organizer, tool demo", type: "placeholder" as const },
+      { src: "", alt: "Revit Asset Replacer, script walkthrough", type: "placeholder" as const },
+      { src: "", alt: "Scene cleanup, before / after", type: "placeholder" as const },
+      { src: "", alt: "Material assignment, batch automation", type: "placeholder" as const },
       { src: "", alt: "Naming convention QA pass", type: "placeholder" as const },
-      { src: "", alt: "Batch export — pipeline output", type: "placeholder" as const },
+      { src: "", alt: "Batch export, pipeline output", type: "placeholder" as const },
     ],
     mediaLayout: "tall-right",
     caseStudy: "/case-study/blender-automation",
@@ -99,10 +99,10 @@ const projects: Project[] = [
   },
   {
     num: "03",
-    title: "Alpha Planes — Real-Time Optimisation",
+    title: "Alpha Planes: Real-Time Optimisation",
     tags: ["Case Study", "Optimisation", "VR Profiling"],
     featured: false,
-    goal: "Standalone VR was GPU-bound at 35 FPS — 1,000+ raw Revit racks sharing one scene.",
+    goal: "Standalone VR was GPU-bound at 35 FPS, 1,000+ raw Revit racks sharing one scene.",
     role: "Devised the technique and made it a repeatable production pass.",
     results: [
       ["Frame Time", "27ms → 7ms"],
@@ -117,39 +117,39 @@ const projects: Project[] = [
     ],
     outcome: "Locked 72 FPS on standalone VR, photoreal rack density intact.",
     media: [
-      { src: "/projects/alphaplanes-lod.png",       alt: "Alpha Planes — LOD chain across 3 detail levels" },
-      { src: "/projects/alphamass-breakdown.png",   alt: "Pod component breakdown — Top / Side / Middle / Front" },
-      { src: "/projects/alphamass-bts.png",         alt: "Production BTS — Blender optimisation workflow" },
-      { src: "",  alt: "Revit vs Alpha Planes — VR before/after comparison (placeholder)", type: "placeholder" },
+      { src: "/projects/alphaplanes-lod.png",       alt: "Alpha Planes, LOD chain across 3 detail levels" },
+      { src: "/projects/alphamass-breakdown.png",   alt: "Pod component breakdown, Top / Side / Middle / Front" },
+      { src: "/projects/alphamass-bts.png",         alt: "Production BTS, Blender optimisation workflow" },
+      { src: "",  alt: "Revit vs Alpha Planes, VR before/after comparison", type: "placeholder" },
     ],
     caseStudy: "/technical-breakdowns#alpha-planes",
   },
   {
     num: "04",
-    title: "PolyMind — Readiness Checks for 3D & BIM Models",
+    title: "PolyMind: Readiness Checks for 3D & BIM Models",
     tags: ["Flagship", "Grounded AI", "React / R3F", "Solo Build"],
     featured: false,
-    goal: "Readying a model for web, VR, or a client meant checking it by hand. PolyMind runs the whole check in seconds — same answer every time.",
-    role: "Sole designer and developer — parsing, scoring, grounded AI, and UI.",
+    goal: "Readying a model for web, VR, or a client meant checking it by hand. PolyMind runs the whole check in seconds, same answer every time.",
+    role: "Sole designer and developer, parsing, scoring, grounded AI, and UI.",
     results: [
       ["Formats read", "IFC → USD"],
-      ["File upload", "None — client-side"],
+      ["File upload", "None, client-side"],
       ["Targets", "Desktop · Mobile · VR"],
       ["Status", "Live app"],
     ],
     decisions: [
-      "Parsing and scoring run in-browser — files never leave the client",
-      "Every flag cites a published rule ID and point cost — reproducible, unit-tested",
-      "AI answers only from the report — file data is data, not instructions",
+      "Parsing and scoring run in-browser, files never leave the client",
+      "Every flag cites a published rule ID and point cost, reproducible, unit-tested",
+      "AI answers only from the report, file data is data, not instructions",
     ],
     outcome: "Shipped app: per-platform verdict, the one fix that unlocks the next target, PDF or share-link export.",
     media: [
-      { src: "/projects/polymind-bim-data.jpg", alt: "BIM data panel — schema, element counts, disciplines, storeys" },
-      { src: "/projects/polymind-verdict.jpg",  alt: "Platform fit — readiness verdict for desktop, mobile and VR" },
-      { src: "/projects/polymind-heatmap.jpg",  alt: "Heatmap — model coloured cheap-to-expensive, dense geometry in orange" },
-      { src: "/projects/polymind-ai-chat.jpg",  alt: "Grounded AI chat — answers citing the geometry score and open-edge count" },
-      { src: "/projects/report-spread-1.png",   alt: "Exported PDF report — overview, rendered view and project status" },
-      { src: "/projects/report-spread-2.png",   alt: "Exported PDF report — BIM data and per-category metrics" },
+      { src: "/projects/polymind-bim-data.jpg", alt: "BIM data panel, schema, element counts, disciplines, storeys" },
+      { src: "/projects/polymind-verdict.jpg",  alt: "Platform fit, readiness verdict for desktop, mobile and VR" },
+      { src: "/projects/polymind-heatmap.jpg",  alt: "Heatmap, model coloured cheap-to-expensive, dense geometry in orange" },
+      { src: "/projects/polymind-ai-chat.jpg",  alt: "Grounded AI chat, answers citing the geometry score and open-edge count" },
+      { src: "/projects/report-spread-1.png",   alt: "Exported PDF report, overview, rendered view and project status" },
+      { src: "/projects/report-spread-2.png",   alt: "Exported PDF report, BIM data and per-category metrics" },
     ],
     mediaLayout: "fill-grid",
     caseStudy: "/case-study/polymind",
@@ -162,7 +162,7 @@ const protectMedia = {
   onContextMenu: (e: React.SyntheticEvent) => e.preventDefault(),
 };
 
-// A uniform tile that covers its grid cell — used by the fill-grid layout so a
+// A uniform tile that covers its grid cell, used by the fill-grid layout so a
 // row of renders reads as one photo wall that stretches to the text column's
 // height. On desktop the cell height is driven by `grid-auto-rows: 1fr`; on
 // narrow screens the `.fill-tile` CSS swaps to a fixed aspect ratio.
@@ -259,7 +259,7 @@ function MediaCard({ item }: { item: MediaItem }) {
   const isPlaceholder = item.type === "placeholder" || !item.src;
 
   // Each tile avoids breaking across masonry columns and renders at the
-  // image's natural aspect ratio — no cropping.
+  // image's natural aspect ratio, no cropping.
   const tileStyle: React.CSSProperties = {
     breakInside: "avoid",
     marginBottom: "8px",
@@ -363,7 +363,7 @@ function TallRightMedia({ media }: { media: MediaItem[] }) {
         alignItems: "stretch",
       }}
     >
-      {/* Left — placeholder grid; rows divide the hero's height evenly */}
+      {/* Left, placeholder grid; rows divide the hero's height evenly */}
       <div
         style={{
           display: "grid",
@@ -380,7 +380,7 @@ function TallRightMedia({ media }: { media: MediaItem[] }) {
         ))}
       </div>
 
-      {/* Right — tall hero image at natural ratio (defines the row height) */}
+      {/* Right, tall hero image at natural ratio (defines the row height) */}
       {heroIsPlaceholder ? (
         <div style={{ ...fillerStyle, minHeight: "420px" }}>
           <span style={fillerLabel}>{hero?.alt}</span>
@@ -421,7 +421,7 @@ function TallRightMedia({ media }: { media: MediaItem[] }) {
   );
 }
 
-/* Compact labelled line — Goal / Role / Outcome */
+/* Compact labelled line, Goal / Role / Outcome */
 function InfoLine({ label, children, strong }: { label: string; children: React.ReactNode; strong?: boolean }) {
   return (
     <div style={{ marginBottom: "0.9rem" }}>
@@ -467,7 +467,7 @@ export default function Projects() {
     const ctx = gsap.context(() => {
       if (!reduced) {
         // Distinct gesture from the rest of the site: the card does a quick, clean
-        // fade (no blur), while the render wipes in from the left via clip-path —
+        // fade (no blur), while the render wipes in from the left via clip-path, 
         // an image-reveal, not the staggered blur-fade used elsewhere.
         cards.forEach((card) => {
           const media = card.querySelector<HTMLElement>(".media-masonry, .media-tall-right, .media-fill-grid");
@@ -485,7 +485,7 @@ export default function Projects() {
         });
       }
 
-      // Cursor parallax — the media block drifts a few px against its frame as
+      // Cursor parallax, the media block drifts a few px against its frame as
       // the pointer crosses the card, giving the flat renders a sense of depth.
       // Pointer-driven only (never on touch / reduced motion), rAF-throttled.
       if (!reduced && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
@@ -544,13 +544,18 @@ export default function Projects() {
           border: "0.5px solid var(--pk-border)",
         }}
       >
-        {projects.filter((p) => !p.hidden).map((p, idx) => (
+        {projects.filter((p) => !p.hidden).map((p, idx) => {
+          // Drop any unfinished (placeholder / empty-src) media so no labelled
+          // empty box ever reaches a visitor. Layouts render real assets only.
+          const realMedia = p.media.filter((m) => m.type !== "placeholder" && m.src);
+          const hasMedia = realMedia.length > 0;
+          return (
           <div
             key={p.num}
             style={{
               background: "var(--pk-bg)",
               display: "grid",
-              gridTemplateColumns: "1fr 1fr",
+              gridTemplateColumns: hasMedia ? "1fr 1fr" : "1fr",
               minHeight: "400px",
               transition: "background var(--dur-mid) var(--ease-out-expo)",
               direction: idx % 2 === 1 ? "rtl" : "ltr",
@@ -566,11 +571,11 @@ export default function Projects() {
             }}
             className="project-card"
           >
-            {/* Media — tall hero + placeholder grid, or editorial masonry */}
-            {p.mediaLayout === "tall-right" ? (
-              <TallRightMedia media={p.media} />
+            {/* Media, tall hero + grid, or editorial masonry — real assets only */}
+            {!hasMedia ? null : p.mediaLayout === "tall-right" ? (
+              <TallRightMedia media={realMedia} />
             ) : p.mediaLayout === "fill-grid" ? (
-              <FillGridMedia media={p.media} />
+              <FillGridMedia media={realMedia} />
             ) : (
               <div
                 className="media-masonry"
@@ -580,13 +585,13 @@ export default function Projects() {
                   alignSelf: "stretch",
                 }}
               >
-                {p.media.map((item, i) => (
-                  <MediaCard key={item.src || `placeholder-${i}`} item={item} />
+                {realMedia.map((item, i) => (
+                  <MediaCard key={item.src || `media-${i}`} item={item} />
                 ))}
               </div>
             )}
 
-            {/* Info — Goal → Results → Role → Decisions → Outcome */}
+            {/* Info, Goal → Results → Role → Decisions → Outcome */}
             <div
               style={{
                 direction: "ltr",
@@ -680,43 +685,9 @@ export default function Projects() {
 
               <InfoLine label="My role">{p.role}</InfoLine>
 
-              <div style={{ marginBottom: "0.9rem" }}>
-                <span
-                  style={{
-                    fontFamily: "var(--pk-mono)",
-                    fontSize: "var(--text-label)",
-                    color: "var(--pk-accent)",
-                    letterSpacing: "var(--tracking-label)",
-                    textTransform: "uppercase",
-                    display: "block",
-                    marginBottom: "0.4rem",
-                  }}
-                >
-                  Key decisions
-                </span>
-                <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
-                  {p.decisions.map((d) => (
-                    <li
-                      key={d}
-                      style={{
-                        fontSize: "var(--text-body)",
-                        color: "var(--pk-muted)",
-                        lineHeight: 1.6,
-                        padding: "0.15rem 0 0.15rem 1.1rem",
-                        position: "relative",
-                      }}
-                    >
-                      <span
-                        aria-hidden="true"
-                        style={{ position: "absolute", left: 0, color: "var(--pk-copper)", fontFamily: "var(--pk-mono)" }}
-                      >
-                        ›
-                      </span>
-                      {d}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {/* Key decisions intentionally omitted from the home card to keep it
+                  skimmable — the fuller story lives on each case-study page. The
+                  `decisions` data is kept for that deeper view. */}
 
               <InfoLine label="Outcome" strong>{p.outcome}</InfoLine>
 
@@ -758,7 +729,8 @@ export default function Projects() {
               </div>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       <style>{`
@@ -766,7 +738,7 @@ export default function Projects() {
           column-count: 2;
           column-gap: 8px;
         }
-        /* Media hover-zoom — the render eases up within its fixed frame. */
+        /* Media hover-zoom, the render eases up within its fixed frame. */
         .pk-media img { transition: transform var(--dur-slow) var(--ease-out-expo); will-change: transform; }
         @media (hover: hover) {
           .pk-media:hover img { transform: scale(1.045); }

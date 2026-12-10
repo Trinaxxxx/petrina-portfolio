@@ -21,7 +21,7 @@ const HINT_KEY = "pk-zoom-hint-seen";
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Lightbox — fit-to-screen media viewer with pinch / wheel / double-tap zoom.
+   Lightbox, fit-to-screen media viewer with pinch / wheel / double-tap zoom.
 
    The image always opens at "fit" (object-fit: contain) so it is never
    cropped. Zoom is a transform on the image: scale + translate, driven by
@@ -71,7 +71,7 @@ export default function Lightbox({ item, onClose }: Props) {
       try {
         seen = localStorage.getItem(HINT_KEY) === "1";
       } catch {
-        /* private mode — treat as unseen */
+        /* private mode, treat as unseen */
       }
       if (!seen) setShowHint(true);
     }
@@ -256,7 +256,7 @@ export default function Lightbox({ item, onClose }: Props) {
         paddingBottom: "max(env(safe-area-inset-bottom), 0px)",
       }}
     >
-      {/* Close — single, always-reachable control (clean UI). */}
+      {/* Close, single, always-reachable control (clean UI). */}
       <button
         onClick={onClose}
         aria-label="Close"
@@ -413,7 +413,7 @@ export default function Lightbox({ item, onClose }: Props) {
               }}
             />
 
-            {/* First-time zoom hint — a diagonal expand arrow whose heads sit
+            {/* First-time zoom hint, a diagonal expand arrow whose heads sit
                 just inside the image corners and ease outward into them. No
                 chrome, just the mark in the site's parchment tone. */}
             {showHint && !isZoomed && <CornerArrowsHint />}
@@ -421,7 +421,7 @@ export default function Lightbox({ item, onClose }: Props) {
         )}
       </div>
 
-      {/* Caption — quiet bottom bar, out of the media's way. */}
+      {/* Caption, quiet bottom bar, out of the media's way. */}
       <p
         style={{
           flexShrink: 0,
@@ -470,7 +470,7 @@ export default function Lightbox({ item, onClose }: Props) {
   );
 }
 
-/* First-time zoom hint — a bare diagonal expand arrow (↙ ↗). Its two heads sit
+/* First-time zoom hint, a bare diagonal expand arrow (↙ ↗). Its two heads sit
    just inside the image's corners and ease outward into them, in the site's
    parchment tone, no background. Overlays the image; ignores pointer events so
    the zoom gestures underneath keep working. */

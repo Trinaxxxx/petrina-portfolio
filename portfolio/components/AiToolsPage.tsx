@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { aiTools, type AiTool, type MediaItem } from "@/lib/ai-tools";
 
@@ -131,6 +132,20 @@ function TagList({ tags }: { tags: string[] }) {
   );
 }
 
+/* Internal "read the case study" link */
+function CaseStudyLink({ href }: { href: string }) {
+  return (
+    <div style={{ marginTop: "0.75rem" }}>
+      <Link
+        href={href}
+        style={{ fontFamily: "var(--pk-mono)", fontSize: "12px", color: "var(--pk-copper)", textDecoration: "none", letterSpacing: "0.06em" }}
+      >
+        Read the case study →
+      </Link>
+    </div>
+  );
+}
+
 /* Mobile card */
 function MobileCard({ t, cardRef }: { t: AiTool; cardRef: (el: HTMLDivElement | null) => void }) {
   return (
@@ -197,6 +212,7 @@ function MobileCard({ t, cardRef }: { t: AiTool; cardRef: (el: HTMLDivElement | 
             {t.externalLink.label}
           </a>
         )}
+        {t.caseStudyHref && <CaseStudyLink href={t.caseStudyHref} />}
       </div>
     </div>
   );
@@ -236,6 +252,7 @@ function TabletCard({ t }: { t: AiTool }) {
             </a>
           </div>
         )}
+        {t.caseStudyHref && <CaseStudyLink href={t.caseStudyHref} />}
       </div>
     </div>
   );
@@ -273,6 +290,7 @@ function ToolDetail({ t }: { t: AiTool }) {
           </a>
         </div>
       )}
+      {t.caseStudyHref && <CaseStudyLink href={t.caseStudyHref} />}
     </div>
   );
 }

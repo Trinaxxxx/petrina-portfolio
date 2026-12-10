@@ -8,14 +8,14 @@ type AchievementItem =
 const items: AchievementItem[] = [
   {
     type: "video",
-    title: "TMX Metaverse — International Launch",
+    title: "TMX Metaverse, International Launch",
     body: "Led the two-month technical build and international launch of the TMX Metaverse: VR sandbox environments and demo worlds for a five-day event with 200+ senior stakeholders. Also coached the Executive Heads through their live VR presentations.",
     loc: "Bangkok, TH",
     embedSrc: "https://www.youtube.com/embed/ymVXZnOQRTw?si=GVvINlBamfRtsbAM",
   },
   {
     type: "social",
-    title: "Autodesk Workshop XR — Beta Partnership",
+    title: "Autodesk Workshop XR, Beta Partnership",
     body: "Chosen as primary Technical Lead to stress-test Autodesk's XR collaboration tools inside real industrial production. My feedback on spatial review workflows and API limits fed directly into the final platform release.",
     loc: "Brisbane, AU",
     embedSrc: "https://www.linkedin.com/embed/feed/update/urn:li:ugcPost:7275977702296182784?compact=1",
@@ -23,8 +23,8 @@ const items: AchievementItem[] = [
   },
   {
     type: "text",
-    title: "Blender Pipeline Automation — 50% Efficiency Gain",
-    body: "Designed and shipped a Blender Python toolkit — asset replacement, material assignment, scene cleanup, collection organisation — that cut manual environment setup by 40–60% across studio production.",
+    title: "Blender Pipeline Automation, 50% Efficiency Gain",
+    body: "Designed and shipped a Blender Python toolkit, asset replacement, material assignment, scene cleanup, collection organisation, that cut manual environment setup by 40–60% across studio production.",
     loc: "Brisbane / Bangkok",
   },
 ];
@@ -60,7 +60,7 @@ function MediaPanel({ item }: { item: AchievementItem }) {
     );
   }
 
-  // text type — visual stats panel
+  // text type, visual stats panel
   return (
     <div
       style={{
@@ -136,12 +136,12 @@ export default function Achievements() {
             onMouseEnter={(e) => (e.currentTarget.style.background = "var(--pk-bg2)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "var(--pk-bg)")}
           >
-            {/* Media — left on desktop, bottom on mobile (DOM order: text first for mobile) */}
+            {/* Media, left on desktop, bottom on mobile (DOM order: text first for mobile) */}
             <div className="achievement-media">
               <MediaPanel item={item} />
             </div>
 
-            {/* Text — right on desktop, top on mobile */}
+            {/* Text, right on desktop, top on mobile */}
             <div
               className="achievement-text"
               style={{

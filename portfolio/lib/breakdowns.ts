@@ -39,7 +39,6 @@ export const breakdowns: Breakdown[] = [
       { src: "/projects/alphaplanes-lod.png",      alt: "Alpha Planes — LOD chain across 3 detail levels" },
       { src: "/projects/alphamass-breakdown.png",  alt: "Pod component breakdown — Top / Side / Middle / Front" },
       { src: "/projects/alphamass-bts.png",        alt: "Production BTS — Blender optimisation workflow" },
-      { src: "", alt: "Revit vs Alpha Planes — VR before/after comparison (placeholder)", type: "placeholder" as const },
     ],
     caseStudyHref: "/case-study/alpha-planes",
   },
