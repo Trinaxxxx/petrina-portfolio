@@ -9,7 +9,7 @@ import { useCinematicVideo } from "@/lib/useCinematicVideo";
 import VrFlipDeck from "@/components/VrFlipDeck";
 import ScrollReveal from "@/components/ScrollReveal";
 
-/* The key moments the reduced-motion layout flips through — seven beats spread
+/* The key moments the reduced-motion layout flips through, seven beats spread
    across the 156-frame walkthrough (entry → reveal → interior → final). Tune these
    indices to land on the strongest stills rather than even spacing. */
 const VR_KEYS = [1, 27, 53, 79, 104, 130, 156];
@@ -22,13 +22,13 @@ gsap.registerPlugin(ScrollTrigger);
 const SHOW_BENTO = false;
 
 /* Fixed nav height (nav.tsx uses height: 60px). The video stage starts at this
-   offset so its top meets the nav's bottom edge — hard rule, PC and mobile. */
+   offset so its top meets the nav's bottom edge, hard rule, PC and mobile. */
 const NAV_H = 60;
 
 /* Adaptive hero clip. Capable devices on a good connection get the full-quality
    1600×900 original; low-spec or constrained devices get the lighter 1280×720
-   encode (~4MB vs ~10MB). Decided post-mount — navigator is unavailable during
-   SSR — so the <source> in markup stays the lite file as a safe default. */
+   encode (~4MB vs ~10MB). Decided post-mount, navigator is unavailable during
+   SSR, so the <source> in markup stays the lite file as a safe default. */
 const HERO_VIDEO_HQ = "projects/hero-bg.mp4"; // 1600×900, ~10MB
 const HERO_VIDEO_LITE = "projects/hero-bg-lite.mp4"; // 1280×720, ~4MB
 
@@ -53,24 +53,29 @@ function wantsHighQualityVideo(): boolean {
   return true; // capable device on a good (or unknown) connection → HQ original
 }
 
-/* Bento of TMX stills — five new TMX META facility renders lead, three existing
+/* Bento of TMX stills, five new TMX META facility renders lead, three existing
    TMX stills round it out. All 16:9, cropped to fit each cell via object-fit. */
 const bento = [
-  { src: "/projects/tmx-meta-1.webp", alt: "TMX automated facility — exterior aerial with exposed high-bay racking", area: "feature" },
-  { src: "/projects/tmx-meta-2.webp", alt: "TMX facility — top-down site plan", area: "a" },
-  { src: "/projects/tmx-meta-3.webp", alt: "TMX facility — aerial view with multi-storey car park", area: "b" },
-  { src: "/projects/tmx-meta-4.webp", alt: "TMX workshop interior — vehicle alignment-hoist bays", area: "c" },
-  { src: "/projects/tmx-meta-5.webp", alt: "TMX workshop interior — service vehicle line-up", area: "d" },
-  { src: "/projects/tmx-p2-2.png", alt: "TMX facility — real-time environment detail", area: "e" },
-  { src: "/projects/project-f-1.png", alt: "Project F — environment render", area: "f" },
+  { src: "/projects/tmx-meta-1.webp", alt: "TMX automated facility, exterior aerial with exposed high-bay racking", area: "feature" },
+  { src: "/projects/tmx-meta-2.webp", alt: "TMX facility, top-down site plan", area: "a" },
+  { src: "/projects/tmx-meta-3.webp", alt: "TMX facility, aerial view with multi-storey car park", area: "b" },
+  { src: "/projects/tmx-meta-4.webp", alt: "TMX workshop interior, vehicle alignment-hoist bays", area: "c" },
+  { src: "/projects/tmx-meta-5.webp", alt: "TMX workshop interior, service vehicle line-up", area: "d" },
+  { src: "/projects/tmx-p2-2.png", alt: "TMX facility, real-time environment detail", area: "e" },
+  { src: "/projects/project-f-1.png", alt: "Project F, environment render", area: "f" },
   { src: "/projects/tmx-p1-1.png", alt: "TMX project detail", area: "g" },
 ];
 
-/* The four pillars that travel across the playing VR footage, one at a time.
-   Styled to match the hero headline — same family, scale and weight. */
-const labels = ["3D environment visualisation", "Real-time environment production", "VR and web experiences", "Collaborative design review", "AI-assisted pipeline development"];
+/* The pillars that travel across the playing VR footage, one at a time.
+   Styled to match the hero headline, same family, scale and weight. Trimmed to
+   the three strongest (role eyebrow already says "3D Visualisation Artist", so
+   that pillar was redundant; "Collaborative design review" was the weakest) to
+   keep the hero scroll skimmable on a phone. The two parked here can be added
+   back to lengthen the cinematic: "3D environment visualisation",
+   "Collaborative design review". */
+const labels = ["Real-time environment production", "VR and web experiences", "AI-assisted pipeline development"];
 
-/* Skill chips beside the VR footage — the concrete competencies behind the pillars. */
+/* Skill chips beside the VR footage, the concrete competencies behind the pillars. */
 const skillChips = ["3D Environment Visualisation", "Real-Time Production", "VR + Web Experiences", "Collaborative Design Review", "AI-Assisted Pipelines"];
 
 export default function HeroCinematic() {
@@ -86,14 +91,14 @@ export default function HeroCinematic() {
   const bentoRef = useRef<HTMLDivElement>(null);
   const labelsWrapRef = useRef<HTMLDivElement>(null);
 
-  // Hero background clip — plays immediately (above the fold).
+  // Hero background clip, plays immediately (above the fold).
   const heroVideoRef = useRef<HTMLVideoElement>(null);
   // autoStart is off so the clip isn't fetched before the capability check below
-  // picks which file to load — otherwise a capable device would fetch the lite
+  // picks which file to load, otherwise a capable device would fetch the lite
   // <source> first, then swap to HQ (a double download).
   const { ready: heroReady, start: startHeroVideo } = useCinematicVideo(heroVideoRef, { autoStart: false });
 
-  // VR act — the walkthrough clip. Deferred fetch (primed a beat before the VR
+  // VR act, the walkthrough clip. Deferred fetch (primed a beat before the VR
   // act reveals), then played from frame 0 at the reveal.
   const vrVideoRef = useRef<HTMLVideoElement>(null);
   const { ready: vrReady, prime: primeVr, start: startVr } = useCinematicVideo(vrVideoRef);
@@ -141,8 +146,8 @@ export default function HeroCinematic() {
     const ctx = gsap.context(() => {
       // ── Initial states ─────────────────────────────────────────────────────
       // Eyebrow + title visible, anchored low. Subhead hidden just below it.
-      // Content-bearing layers (subhead, bento, labels) use `opacity` — NOT
-      // `autoAlpha` — so they never set visibility:hidden and stay in the
+      // Content-bearing layers (subhead, bento, labels) use `opacity`, NOT
+      // `autoAlpha`, so they never set visibility:hidden and stay in the
       // accessibility tree even before the scrub reveals them. Only the
       // decorative, aria-hidden video wrap keeps autoAlpha.
       gsap.set(textGroup, { y: "14vh" });
@@ -165,10 +170,10 @@ export default function HeroCinematic() {
       const HOLD = 0.5; // dwell so each beat sits placed before the next begins
       // The pillar captions (Act 5) travel over the VR footage one at a time.
       // They get a much longer dwell than the other acts so each line sits on
-      // screen for a good stretch of scroll before the next arrives — otherwise
+      // screen for a good stretch of scroll before the next arrives, otherwise
       // they flick past too fast, especially on mouse-wheel / touch (big scroll
       // steps) where the trackpad's finer steps hid it.
-      const PILLAR_HOLD = 2.2;
+      const PILLAR_HOLD = 1.9;
 
       const tl = gsap.timeline({
         defaults: { ease: "power3.out" },
@@ -177,36 +182,36 @@ export default function HeroCinematic() {
           start: "top top",
           // Shorter track when the bento acts are hidden, so the pin releases
           // without dead scroll where those two acts used to sit.
-          end: SHOW_BENTO ? (isMobile ? "+=560%" : "+=760%") : (isMobile ? "+=460%" : "+=620%"),
+          end: SHOW_BENTO ? (isMobile ? "+=560%" : "+=760%") : (isMobile ? "+=300%" : "+=410%"),
           pin: stage,
           scrub: isMobile ? 0.6 : 1.1,
           ...(isMobile ? {} : { anticipatePin: 1 }),
         },
       });
 
-      // ── Act 1 — subhead reveals, the text group lifts to position. ──────────
+      // ── Act 1, subhead reveals, the text group lifts to position. ──────────
       tl.to(textGroup, { y: 0, duration: 1.3, ease: "power2.inOut" });
       tl.to(subheadRef.current, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<0.3");
       tl.to({}, { duration: HOLD });
 
-      // ── Act 2 — each line lifts up and dissolves; the hero video fades out
+      // ── Act 2, each line lifts up and dissolves; the hero video fades out
       //    with them, so the bento arrives on the clean ink-black stage. ───────
       tl.to(textGroup, { y: "-=120", duration: 1.6, ease: "power1.in" }, ">");
       tl.to(lines, { opacity: 0, y: "-=36", filter: "blur(8px)", duration: 0.9, stagger: 0.45, ease: "power2.in" }, "<");
       tl.to(heroVidWrap, { autoAlpha: 0, duration: 1.3, ease: "power2.inOut" }, "<0.5");
       tl.to({}, { duration: HOLD });
 
-      // ── Act 3 — the bento rises onto the clean stage (no video behind) and
-      //    floats gently upward as one — uniform, so spacing never collapses. ──
+      // ── Act 3, the bento rises onto the clean stage (no video behind) and
+      //    floats gently upward as one, uniform, so spacing never collapses. ──
       if (bentoEl) {
         tl.to(bentoEl, { opacity: 1, yPercent: 0, filter: "blur(0px)", duration: 1.8, ease: "expo.out" }, ">");
         tl.to(cells, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.3, stagger: 0.1, ease: "power3.out" }, "<0.1");
-        // One slow, shared upward glide (equal px for every cell) — alive, never
+        // One slow, shared upward glide (equal px for every cell), alive, never
         // the broken look of cells drifting into each other.
         tl.to(cells, { y: -26, duration: 5.5, ease: "none" }, "<");
         tl.to({}, { duration: HOLD });
 
-        // ── Act 4 — reverse waterfall: the cells lift fully up and out, bottom
+        // ── Act 4, reverse waterfall: the cells lift fully up and out, bottom
         //    rows first, cascading to the top, clearing the way for the VR video.
         tl.to(cells, {
           y: "-=150",
@@ -228,7 +233,7 @@ export default function HeroCinematic() {
       tl.to(vrVidWrap, { autoAlpha: 1, scale: 1, duration: 1.4, ease: "power2.inOut" }, "<");
       tl.to({}, { duration: HOLD });
 
-      // ── Act 5 — the pillars, hero-scale, reveal → hold → lift away. ──────────
+      // ── Act 5, the pillars, hero-scale, reveal → hold → lift away. ──────────
       // Each pillar's text is a <ScrollReveal> that mounts (and so replays its
       // word cascade) when the timeline flips `active` to its index. The outer
       // wrap still travels + lifts under the scrub, so the choreography is
@@ -249,7 +254,7 @@ export default function HeroCinematic() {
       tl.set(animated, { willChange: "auto" });
 
       // ── Pre-warm the VR clip a beat before it reveals ────────────────────────
-      // Buffer the (deferred) clip ~2s of scrub before the reveal — never at 0, so
+      // Buffer the (deferred) clip ~2s of scrub before the reveal, never at 0, so
       // page load fetches only the hero clip and the VR clip begins buffering once
       // the visitor starts scrolling down. primeVr is idempotent.
       const vrRevealAt = tl.labels.vrReveal ?? 0;
@@ -287,7 +292,7 @@ export default function HeroCinematic() {
     </video>
   );
 
-  // VR walkthrough clip — primed as the VR act nears, played from frame 0 at the
+  // VR walkthrough clip, primed as the VR act nears, played from frame 0 at the
   // reveal. The poster underlay behind it (in the wrap below) covers the moment
   // before it can play.
   const vrVideoEl = (
@@ -317,7 +322,7 @@ export default function HeroCinematic() {
     </video>
   );
 
-  // ── Reduced motion: no pin, no scrub — a calm stacked layout. ──────────────
+  // ── Reduced motion: no pin, no scrub, a calm stacked layout. ──────────────
   if (reduced) {
     return (
       <>
@@ -333,7 +338,7 @@ export default function HeroCinematic() {
               Immersive VR and web walkthroughs built from CAD and Revit, designed to feel like the finished space, running live at 70fps.
             </p>
 
-            {/* Bento temporarily hidden via SHOW_BENTO — restore to re-enable. */}
+            {/* Bento temporarily hidden via SHOW_BENTO, restore to re-enable. */}
             {SHOW_BENTO && (
               <>
                 <SectionLabel index="01" title="Selected environments" note="Real-time facility renders · TMX META" />
@@ -351,12 +356,12 @@ export default function HeroCinematic() {
             {/* Sticky card stack of key moments. The component owns its own pinned
                 scroll track: finished cards fan into slivers at the top as you
                 scroll, then it releases to normal flow. Cards are centred and
-                modestly sized — deliberately not full-bleed. */}
+                modestly sized, deliberately not full-bleed. */}
             <VrFlipDeck
               basePath="/projects/vr-frames/f-"
               keys={VR_KEYS}
               hintText="Scroll through the walkthrough"
-              ariaLabel="VR walkthrough of a TMX automated logistics facility, from Revit data to a lit, walkable real-time environment — a flip book of its key moments"
+              ariaLabel="VR walkthrough of a TMX automated logistics facility, from Revit data to a lit, walkable real-time environment, a flip book of its key moments"
               style={{ marginBottom: "3.5rem" }}
             />
 
@@ -386,21 +391,21 @@ export default function HeroCinematic() {
         {/* Hard rule (PC + mobile): the video stage begins at the bottom edge of
             the fixed nav, so the clip (and its HUD overlay) is never clipped or
             hidden behind the nav bar. NAV_H must match nav.tsx height (60px). */}
-        {/* Hero background video — poster underlay + cross-fading clip. zIndex 0. */}
+        {/* Hero background video, poster underlay + cross-fading clip. zIndex 0. */}
         <div ref={heroVidWrapRef} aria-hidden="true" style={{ position: "absolute", top: NAV_H, left: 0, right: 0, bottom: 0, zIndex: 0 }}>
           <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/projects/hero-poster.jpg)", backgroundSize: "cover", backgroundPosition: "center" }} />
           {heroVideoEl}
           <div style={{ position: "absolute", inset: 0, background: "linear-gradient(105deg, rgba(16,20,30,0.68) 0%, rgba(16,20,30,0.42) 45%, rgba(16,20,30,0.14) 100%), linear-gradient(to bottom, rgba(16,20,30,0.08) 0%, rgba(16,20,30,0.30) 60%, rgba(16,20,30,0.82) 100%)" }} />
         </div>
 
-        {/* VR footage stage — poster underlay + cross-fading clip + scrim. zIndex 1. */}
+        {/* VR footage stage, poster underlay + cross-fading clip + scrim. zIndex 1. */}
         <div ref={vrVidWrapRef} style={{ position: "absolute", top: NAV_H, left: 0, right: 0, bottom: 0, zIndex: 1, background: "var(--pk-bg)" }}>
           <div className="vr-poster" style={{ position: "absolute", inset: 0, backgroundImage: "url(/projects/hero-vr-poster.jpg)", backgroundSize: "cover", backgroundPosition: "center" }} aria-hidden="true" />
           {vrVideoEl}
           <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: "linear-gradient(to bottom, rgba(16,20,30,0.30) 0%, rgba(16,20,30,0.12) 45%, rgba(16,20,30,0.55) 100%)" }} />
         </div>
 
-        {/* Text group — eyebrow + headline + subhead, anchored bottom-left. zIndex 3. */}
+        {/* Text group, eyebrow + headline + subhead, anchored bottom-left. zIndex 3. */}
         <div
           style={{
             position: "relative",
@@ -430,7 +435,7 @@ export default function HeroCinematic() {
           </div>
         </div>
 
-        {/* Bento — rises over the hero video. zIndex 2 (under text, over video).
+        {/* Bento, rises over the hero video. zIndex 2 (under text, over video).
             Temporarily hidden via SHOW_BENTO; restore to re-enable Act 3/4. */}
         {SHOW_BENTO && (
           <div style={{ position: "absolute", inset: 0, zIndex: 2, display: "flex", alignItems: "center", justifyContent: "center", padding: "clamp(6.5rem, 12vh, 9rem) clamp(1.5rem, 4vw, 3rem) clamp(2rem, 5vh, 3.5rem)", pointerEvents: "none" }}>
@@ -444,7 +449,7 @@ export default function HeroCinematic() {
           </div>
         )}
 
-        {/* Pillar labels — hero-scale headlines pinned to the SAME bottom-left
+        {/* Pillar labels, hero-scale headlines pinned to the SAME bottom-left
             spot as the hero headline (same family, size, left alignment and
             1200px gutter), travelling over the VR footage. zIndex 4. */}
         <div ref={labelsWrapRef} style={{ position: "absolute", inset: 0, zIndex: 4, pointerEvents: "none" }}>
@@ -480,7 +485,7 @@ export default function HeroCinematic() {
   );
 }
 
-/* Small mono section label for the reduced-motion stacked layout — an index
+/* Small mono section label for the reduced-motion stacked layout, an index
    number, a title, and an optional note, sitting on a hairline rule. */
 function SectionLabel({ index, title, note }: { index: string; title: string; note?: string }) {
   return (
@@ -509,13 +514,13 @@ function SharedStyles() {
       .sc-g { grid-column: span 2; }
       /* Stacked (reduced-motion) bento: with no parent forcing a height, the
          grid's 1fr rows collapse and each cell falls back to its own
-         aspect-ratio — the double-wide .sc-g and 2-row .sc-feature then tower
+         aspect-ratio, the double-wide .sc-g and 2-row .sc-feature then tower
          over the 16/9 tiles beside them, leaving empty bands. Give the grid a
          definite height via aspect-ratio so the 1fr rows resolve, then let every
          cell fill its track (same approach as .cine-bento). */
       .sc-bento:not(.cine-bento) { aspect-ratio: 64 / 27; }
       .sc-bento:not(.cine-bento) .sc-cell { aspect-ratio: auto; height: 100%; }
-      /* Cinematic bento fills the nav-cleared stage exactly — fixed-height rows,
+      /* Cinematic bento fills the nav-cleared stage exactly, fixed-height rows,
          no aspect-ratio overflow, so the grid never runs under the fixed nav. */
       .cine-bento { grid-auto-rows: 1fr; align-content: stretch; }
       .cine-bento .sc-cell { aspect-ratio: auto; height: 100%; }
@@ -540,7 +545,7 @@ function SharedStyles() {
         .sc-cell, .cine-sub, .cine-bento { opacity: 1 !important; }
       }
       /* Pillar headlines rendered through <ScrollReveal>. Match the hero
-         headline treatment exactly — same family/scale/weight/letter-spacing,
+         headline treatment exactly, same family/scale/weight/letter-spacing,
          parchment colour, left-aligned, 820px measure, drop shadow. */
       .pillar-reveal.scroll-reveal { margin: 0; }
       .pillar-reveal .scroll-reveal-text {

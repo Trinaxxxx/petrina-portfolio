@@ -13,7 +13,7 @@ const stats: Stat[] = [
   { staticDisplay: "1:1",   label: "VR scale environments" },
 ];
 
-// Three deliberate categories, not an exhaustive tool list — the way an
+// Three deliberate categories, not an exhaustive tool list, the way an
 // environment artist who writes her own tooling actually thinks about the work.
 const skills = [
   {
@@ -40,7 +40,7 @@ export default function About() {
         margin: "0 auto",
         overflowX: "clip",
         // Fill the viewport and centre the group, so landing on About shows only
-        // About — nothing bleeds in above or below. Inline (not globals) so it is
+        // About, nothing bleeds in above or below. Inline (not globals) so it is
         // specificity-safe and hot-reloads reliably. 60px = fixed nav height.
         minHeight: "calc(100svh - 60px)",
         scrollMarginTop: "60px",
@@ -53,7 +53,7 @@ export default function About() {
           so this keeps the heading outline complete for screen readers / SEO. */}
       <h2 className="sr-only">About Petrina Kinzel</h2>
 
-      {/* Bio — profile portrait beside the condensed statement */}
+      {/* Bio, profile portrait beside the condensed statement */}
       <FadeContent duration={700} threshold={0.1}>
         <div className="about-intro" style={{ marginBottom: "2rem" }}>
           <div className="about-portrait">
@@ -67,13 +67,13 @@ export default function About() {
             />
           </div>
           <p style={{ color: "var(--pk-muted)", fontSize: "var(--text-lead)", lineHeight: "var(--leading-body)", maxWidth: "62ch", margin: 0 }}>
-            <strong style={{ color: "var(--pk-heading)", fontWeight: 500 }}>3D Visualisation Artist</strong> with three years of experience across APAC, based in the Design, Architecture and Innovation team at TMX Transform (a supply chain consultancy). My work takes Revit and CAD data into shippable Unity environments, backed by AI tooling I write to automate repetitive processes. Now in{" "}
+            <strong style={{ color: "var(--pk-heading)", fontWeight: 500 }}>3D Visualisation Artist</strong>, three years across APAC on the Design, Architecture &amp; Innovation team at TMX Transform. I turn Revit and CAD data into shippable Unity environments, with AI tooling I write to automate the repetitive work. Now in{" "}
             <strong style={{ color: "var(--pk-heading)", fontWeight: 500 }}>Brisbane</strong> and open to remote or relocation.
           </p>
         </div>
       </FadeContent>
 
-      {/* Stats — single horizontal row */}
+      {/* Stats, single horizontal row */}
       <FadeContent duration={900} delay={120} threshold={0.1}>
         <div
           style={{
@@ -121,7 +121,7 @@ export default function About() {
         </div>
       </FadeContent>
 
-      {/* Skills — 3×2 card grid */}
+      {/* Skills, 3×2 card grid */}
       <FadeContent duration={900} delay={240} threshold={0.05}>
       <div id="skills" style={{ borderTop: "0.5px solid var(--pk-border)", paddingTop: "1.5rem", marginTop: "1px" }}>
         <div className="skills-grid">
@@ -138,7 +138,7 @@ export default function About() {
               </p>
               <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
                 {s.items.map((item) => (
-                  <li key={item} style={{ fontFamily: "var(--pk-mono)", fontSize: "var(--text-label)", color: "var(--pk-muted)", lineHeight: 1.9 }}>
+                  <li key={item} style={{ fontSize: "var(--text-meta)", color: "var(--pk-muted)", lineHeight: 1.8 }}>
                     {item}
                   </li>
                 ))}
