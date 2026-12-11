@@ -2,8 +2,8 @@
 
 type AchievementItem =
   | { type: "text";   title: string; body: string; loc: string }
-  | { type: "video";  title: string; body: string; loc: string; embedSrc: string }
-  | { type: "social"; title: string; body: string; loc: string; embedSrc: string; embedHeight: number };
+  | { type: "video";  title: string; body: string; loc: string; embedSrc: string; href: string; cta: string }
+  | { type: "social"; title: string; body: string; loc: string; embedSrc: string; embedHeight: number; href: string; cta: string };
 
 const items: AchievementItem[] = [
   {
@@ -12,6 +12,8 @@ const items: AchievementItem[] = [
     body: "Led the two-month technical build and international launch of the TMX Metaverse: VR sandbox environments and demo worlds for a five-day event with 200+ senior stakeholders. Also coached the Executive Heads through their live VR presentations.",
     loc: "Bangkok, TH",
     embedSrc: "https://www.youtube.com/embed/ymVXZnOQRTw?si=GVvINlBamfRtsbAM",
+    href: "https://www.youtube.com/watch?v=ymVXZnOQRTw",
+    cta: "Watch on YouTube ↗",
   },
   {
     type: "social",
@@ -20,6 +22,8 @@ const items: AchievementItem[] = [
     loc: "Brisbane, AU",
     embedSrc: "https://www.linkedin.com/embed/feed/update/urn:li:ugcPost:7275977702296182784?compact=1",
     embedHeight: 399,
+    href: "https://www.linkedin.com/feed/update/urn:li:ugcPost:7275977702296182784/",
+    cta: "View on LinkedIn ↗",
   },
   {
     type: "text",
@@ -29,17 +33,57 @@ const items: AchievementItem[] = [
   },
 ];
 
+// Shown behind every embed. If the third-party iframe is slow, blocked or
+// removed, it stays blank/transparent and this link shows through — so the panel
+// is never a dead void and the achievement is always reachable at its source.
+function EmbedFallback({ href, cta }: { href: string; cta: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        inset: 0,
+        zIndex: 0,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "2rem",
+      }}
+    >
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        tabIndex={-1}
+        style={{
+          fontFamily: "var(--pk-mono)",
+          fontSize: "12px",
+          letterSpacing: "0.08em",
+          color: "var(--pk-accent)",
+          textDecoration: "none",
+          border: "0.5px solid var(--pk-border-accent)",
+          borderRadius: "1px",
+          padding: "0.6rem 1.1rem",
+        }}
+      >
+        {cta}
+      </a>
+    </div>
+  );
+}
+
 function MediaPanel({ item }: { item: AchievementItem }) {
   if (item.type === "video") {
     return (
       <div style={{ position: "relative", width: "100%", height: "100%", minHeight: "260px", background: "var(--pk-bg3)" }}>
+        <EmbedFallback href={item.href} cta={item.cta} />
         <iframe
           src={item.embedSrc}
           title={item.title}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           referrerPolicy="strict-origin-when-cross-origin"
           allowFullScreen
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", display: "block" }}
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", display: "block", zIndex: 1 }}
         />
       </div>
     );
@@ -47,14 +91,15 @@ function MediaPanel({ item }: { item: AchievementItem }) {
 
   if (item.type === "social") {
     return (
-      <div style={{ width: "100%", height: "100%", minHeight: "260px", background: "var(--pk-bg3)", overflow: "hidden", display: "flex", alignItems: "flex-start" }}>
+      <div style={{ position: "relative", width: "100%", height: "100%", minHeight: "260px", background: "var(--pk-bg3)", overflow: "hidden", display: "flex", alignItems: "flex-start" }}>
+        <EmbedFallback href={item.href} cta={item.cta} />
         <iframe
           src={item.embedSrc}
           height={item.embedHeight}
           title={item.title}
           frameBorder={0}
           allowFullScreen
-          style={{ width: "100%", border: "none", display: "block" }}
+          style={{ position: "relative", zIndex: 1, width: "100%", border: "none", display: "block" }}
         />
       </div>
     );
@@ -107,7 +152,7 @@ export default function Achievements() {
   return (
     <section
       id="achievements"
-      style={{ padding: "clamp(3rem, 8vw, 6rem) clamp(1.25rem, 5vw, 3rem)", maxWidth: "1200px", margin: "0 auto" }}
+      style={{ padding: "var(--section-pad-y) var(--section-pad-x)", maxWidth: "var(--section-max)", margin: "0 auto" }}
     >
       <h2
         style={{

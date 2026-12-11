@@ -83,6 +83,7 @@ export default function HeroCinematic() {
   const eyebrowRef = useRef<HTMLParagraphElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const subheadRef = useRef<HTMLParagraphElement>(null);
+  const ctaRef = useRef<HTMLDivElement>(null);
   const bentoRef = useRef<HTMLDivElement>(null);
   const labelsWrapRef = useRef<HTMLDivElement>(null);
 
@@ -131,7 +132,7 @@ export default function HeroCinematic() {
     startHeroVideo();
 
     const textGroup = textGroupRef.current!;
-    const lines = [eyebrowRef.current!, titleRef.current!, subheadRef.current!];
+    const lines = [eyebrowRef.current!, titleRef.current!, subheadRef.current!, ctaRef.current!];
     const heroVidWrap = heroVidWrapRef.current!;
     const vrVidWrap = vrVidWrapRef.current!;
     const bentoEl = bentoRef.current; // null while SHOW_BENTO is false
@@ -147,6 +148,7 @@ export default function HeroCinematic() {
       // decorative, aria-hidden video wrap keeps autoAlpha.
       gsap.set(textGroup, { y: "14vh" });
       gsap.set(subheadRef.current, { opacity: 0, y: 28, filter: "blur(8px)" });
+      gsap.set(ctaRef.current, { opacity: 0, y: 28, filter: "blur(8px)" });
       // Bento waits below the fold, blurred; VR stage hidden + slightly scaled.
       if (bentoEl) {
         gsap.set(bentoEl, { opacity: 0, yPercent: 60, filter: "blur(10px)" });
@@ -181,6 +183,7 @@ export default function HeroCinematic() {
       // ── Act 1 — subhead reveals, the text group lifts to position. ──────────
       tl.to(textGroup, { y: 0, duration: 1.3, ease: "power2.inOut" });
       tl.to(subheadRef.current, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<0.3");
+      tl.to(ctaRef.current, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<0.15");
       tl.to({}, { duration: HOLD });
 
       // ── Act 2 — each line lifts up and dissolves; the hero video fades out
@@ -311,6 +314,64 @@ export default function HeroCinematic() {
     </video>
   );
 
+  // Hero actions — the primary call lands in the first screen so a visitor can
+  // act without scrolling. `pointerEvents: auto` because the cinematic text
+  // group sets `pointerEvents: none` on its container. A ref is attached only in
+  // the full-motion branch, where it joins the Act 1 reveal / Act 2 fade.
+  const renderHeroCta = (ref?: React.Ref<HTMLDivElement>) => (
+    <div
+      ref={ref}
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        gap: "0.75rem",
+        marginTop: "2.25rem",
+        pointerEvents: "auto",
+      }}
+    >
+      <a
+        href="#work"
+        className="tap-target pk-lift pk-arrow"
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "0.5rem",
+          fontFamily: "var(--pk-mono)",
+          fontSize: "12px",
+          letterSpacing: "0.08em",
+          textTransform: "uppercase",
+          textDecoration: "none",
+          padding: "0.85rem 1.4rem",
+          background: "var(--pk-copper)",
+          color: "var(--pk-bg)",
+          border: "0.5px solid var(--pk-copper)",
+          borderRadius: "1px",
+        }}
+      >
+        View selected work <span className="pk-arrow-glyph" aria-hidden="true">→</span>
+      </a>
+      <a
+        href="#contact"
+        className="tap-target pk-lift"
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          fontFamily: "var(--pk-mono)",
+          fontSize: "12px",
+          letterSpacing: "0.08em",
+          textTransform: "uppercase",
+          textDecoration: "none",
+          padding: "0.85rem 1.4rem",
+          color: "var(--pk-text)",
+          border: "0.5px solid var(--pk-border-accent)",
+          borderRadius: "1px",
+        }}
+      >
+        Get in touch
+      </a>
+    </div>
+  );
+
   // ── Reduced motion: no pin, no scrub — a calm stacked layout. ──────────────
   if (reduced) {
     return (
@@ -323,9 +384,11 @@ export default function HeroCinematic() {
             <h1 style={{ fontSize: "clamp(2.75rem, 7vw, 5.5rem)", fontWeight: 400, letterSpacing: "-0.025em", lineHeight: 1.04, margin: "0 0 1.5rem", maxWidth: "820px", textWrap: "balance" } as React.CSSProperties}>
               Architecture, rendered in real time.
             </h1>
-            <p style={{ fontSize: "clamp(14px, 1.5vw, 17px)", color: "var(--pk-text)", lineHeight: 1.75, maxWidth: "560px", marginBottom: "3rem", textWrap: "pretty" }}>
+            <p style={{ fontSize: "clamp(14px, 1.5vw, 17px)", color: "var(--pk-text)", lineHeight: 1.75, maxWidth: "560px", marginBottom: "0.5rem", textWrap: "pretty" }}>
               Immersive VR and web walkthroughs built from CAD and Revit, designed to feel like the finished space, running live at 70fps.
             </p>
+
+            <div style={{ marginBottom: "3rem" }}>{renderHeroCta()}</div>
 
             {/* Bento temporarily hidden via SHOW_BENTO — restore to re-enable. */}
             {SHOW_BENTO && (
@@ -421,6 +484,7 @@ export default function HeroCinematic() {
             <p ref={subheadRef} className="cine-sub" style={{ opacity: 0, fontSize: "clamp(14px, 1.5vw, 17px)", color: "var(--pk-text)", lineHeight: 1.75, maxWidth: "560px", textWrap: "pretty", textShadow: "0 1px 10px rgba(16,20,30,0.85), 0 1px 3px rgba(16,20,30,0.8)" }}>
               Immersive VR and web walkthroughs built from CAD and Revit, designed to feel like the finished space, running live at 70fps.
             </p>
+            {renderHeroCta(ctaRef)}
           </div>
         </div>
 

@@ -64,9 +64,9 @@ export default function AiWork() {
     >
       <div
         style={{
-          maxWidth: "1200px",
+          maxWidth: "var(--section-max)",
           margin: "0 auto",
-          padding: "clamp(3rem, 8vw, 6rem) clamp(1.25rem, 5vw, 3rem)",
+          padding: "var(--section-pad-y) var(--section-pad-x)",
           display: "grid",
           gridTemplateColumns: "1fr auto",
           gap: "clamp(2rem, 6vw, 5rem)",
@@ -153,7 +153,8 @@ export default function AiWork() {
                       fontSize: "var(--text-label)",
                       color: "var(--pk-muted)",
                       lineHeight: 1.5,
-                      whiteSpace: "nowrap",
+                      textAlign: "right",
+                      minWidth: 0,
                     }}
                   >
                     {t.note}

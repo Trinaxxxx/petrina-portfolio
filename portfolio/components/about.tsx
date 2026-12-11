@@ -35,8 +35,8 @@ export default function About() {
     <section
       id="about"
       style={{
-        padding: "clamp(2rem, 5vw, 3rem) clamp(1.25rem, 5vw, 3rem)",
-        maxWidth: "1200px",
+        padding: "var(--section-pad-y) var(--section-pad-x)",
+        maxWidth: "var(--section-max)",
         margin: "0 auto",
         overflowX: "clip",
         // Fill the viewport and centre the group, so landing on About shows only

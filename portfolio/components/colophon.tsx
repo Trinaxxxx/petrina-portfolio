@@ -35,9 +35,9 @@ export default function Colophon() {
     >
       <div
         style={{
-          maxWidth: "1200px",
+          maxWidth: "var(--section-max)",
           margin: "0 auto",
-          padding: "clamp(3rem, 8vw, 6rem) clamp(1.25rem, 5vw, 3rem)",
+          padding: "var(--section-pad-y) var(--section-pad-x)",
         }}
       >
         <p

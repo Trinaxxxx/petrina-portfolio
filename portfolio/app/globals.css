@@ -90,6 +90,14 @@
      generated into tokens.generated.css from tokens.json. Only --pk-mono stays
      here: it wires JetBrains Mono from next/font, not a synced design value. */
   --pk-mono: var(--font-mono-custom), ui-monospace, 'JetBrains Mono', 'Fira Mono', monospace;
+
+  /* Section rhythm — single source of truth so every content section shares one
+     vertical cadence, one side padding and one content column. Change here, not
+     per component, so the page can never drift out of alignment again.
+     (The hero #walkthrough is deliberately full-bleed and owns its own padding.) */
+  --section-pad-y: clamp(3rem, 8vw, 6rem);
+  --section-pad-x: clamp(1.25rem, 5vw, 3rem);
+  --section-max: 1200px;
 }
 
 /* On phones, lift the two reading tiers so sustained prose clears a

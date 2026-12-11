@@ -521,7 +521,7 @@ export default function Projects() {
   return (
     <section
       id="work"
-      style={{ padding: "clamp(3rem, 8vw, 6rem) clamp(1.25rem, 5vw, 3rem)", maxWidth: "1200px", margin: "0 auto" }}
+      style={{ padding: "var(--section-pad-y) var(--section-pad-x)", maxWidth: "var(--section-max)", margin: "0 auto" }}
     >
 
       <h2

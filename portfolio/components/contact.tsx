@@ -17,12 +17,13 @@ export default function Contact() {
           position: "relative",
           borderTop: "0.5px solid var(--pk-border)",
           textAlign: "center",
-          padding: "clamp(3rem, 8vw, 6rem) clamp(1.25rem, 5vw, 3rem)",
           overflow: "hidden",
         }}
       >
-        {/* Content */}
-        <div style={{ position: "relative", zIndex: 1 }}>
+        {/* Content — held to the same padding-inclusive content column as every
+            other section (padding on the max-width box) so the closer lines up
+            with the page instead of spanning full width. */}
+        <div style={{ position: "relative", zIndex: 1, maxWidth: "var(--section-max)", margin: "0 auto", padding: "var(--section-pad-y) var(--section-pad-x)" }}>
 
           <h2
             style={{
@@ -100,20 +101,27 @@ export default function Contact() {
       <footer
         style={{
           borderTop: "0.5px solid var(--pk-border)",
-          padding: "2rem clamp(1.25rem, 5vw, 3rem)",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          fontFamily: "var(--pk-mono)",
-          fontSize: "11px",
-          color: "var(--pk-muted)",
-          letterSpacing: "0.06em",
-          flexWrap: "wrap",
-          gap: "0.5rem",
         }}
       >
-        <span>Petrina Kinzel — 3D Visualisation Artist</span>
-        <span>© 2026 · Built for real-time</span>
+        <div
+          style={{
+            maxWidth: "var(--section-max)",
+            margin: "0 auto",
+            padding: "2rem var(--section-pad-x)",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            fontFamily: "var(--pk-mono)",
+            fontSize: "11px",
+            color: "var(--pk-muted)",
+            letterSpacing: "0.06em",
+            flexWrap: "wrap",
+            gap: "0.5rem",
+          }}
+        >
+          <span>Petrina Kinzel — 3D Visualisation Artist</span>
+          <span>© 2026 · Built for real-time</span>
+        </div>
       </footer>
     </>
   );
