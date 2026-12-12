@@ -97,8 +97,8 @@ export default function AiWork() {
             manual work. I paired with GPT to write the Blender Python for
             it, tool by tool, until the repetition was gone. That pipeline
             now runs at studio scale, with two more AI-built tools in
-            production behind it — proof that artists can prototype the
-            tooling that actually fits our workflow.
+            production behind it. Proof that artists can prototype the
+            tooling that fits our workflow.
           </p>
           <a
             href="/ai-tools"

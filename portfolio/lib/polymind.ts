@@ -141,7 +141,7 @@ export const polymind: PolyMind = {
       lead: "A clear verdict, scored against the model's real budget.",
       points: [
         "One health score, capped by any critical issue — here 69/100, GEO-DEGEN",
-        "Names the single change that unlocks the next platform",
+        "Names the single change the next platform still needs",
       ],
       image: "/projects/polymind-cs-health-score.png",
       imageAlt:

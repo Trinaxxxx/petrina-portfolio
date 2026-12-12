@@ -28,7 +28,7 @@ const items: AchievementItem[] = [
   {
     type: "text",
     title: "Blender Pipeline Automation — 50% Efficiency Gain",
-    body: "Designed and shipped a Blender Python toolkit — asset replacement, material assignment, scene cleanup, collection organisation — that cut manual environment setup by 40–60% across studio production.",
+    body: "Designed and shipped a Blender Python toolkit (asset replacement, material assignment, scene cleanup, collection organisation) that cut manual environment setup by 40–60% across studio production.",
     loc: "Brisbane / Bangkok",
   },
 ];
