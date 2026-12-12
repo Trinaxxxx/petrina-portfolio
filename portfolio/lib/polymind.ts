@@ -79,7 +79,7 @@ export const polymind: PolyMind = {
 
   stats: [
     { label: "Formats read", value: "IFC → USD" },
-    { label: "File upload", value: "None — client-side" },
+    { label: "File upload", value: "None, client-side" },
     { label: "Targets checked", value: "Desktop · Mobile · VR" },
     { label: "Status", value: "Live app" },
   ],

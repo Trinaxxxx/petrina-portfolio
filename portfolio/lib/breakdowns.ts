@@ -31,8 +31,8 @@ export const breakdowns: Breakdown[] = [
       { label: "Scale", value: "1,000+ instances" },
     ],
     summary: [
-      "Solved GPU-critical performance failures in standalone VR by developing the Alpha Planes pipeline — baking complex Revit geometry into optimised alpha-mapped planes that maintain photorealistic density at a fraction of the polygon cost.",
-      "The warehouse had 1,000+ instanced rack units. Each rack was a dense Revit import with thousands of polygons. At scale this made real-time rendering impossible. Alpha Planes replaced each rack with a 4-plane card set — Top, Side, Middle, Front — baked at high resolution.",
+      "Solved GPU-critical performance failures in standalone VR by developing the Alpha Planes pipeline, baking complex Revit geometry into optimised alpha-mapped planes that maintain photorealistic density at a fraction of the polygon cost.",
+      "The warehouse had 1,000+ instanced rack units. Each rack was a dense Revit import with thousands of polygons. At scale this made real-time rendering impossible. Alpha Planes replaced each rack with a 4-plane card set (Top, Side, Middle, Front) baked at high resolution.",
       "Frame latency dropped from 27ms to 7ms and frame rate locked at 72 FPS, clearing the standalone VR requirement with 44% GPU headroom to spare.",
     ],
     media: [
@@ -56,8 +56,8 @@ export const breakdowns: Breakdown[] = [
     ],
     summary: [
       "Led the 2-month technical build for the international TMX Metaverse launch in Bangkok. Responsible for the full production pipeline from asset creation through to live VR deployment.",
-      "Built each spatial environment once and delivered it across three channels — real-time VR, in-browser web, and offline render — for 200+ high-level stakeholders across a 5-day live event. The VR builds required locked real-time performance on standalone hardware with no room for frame drops during live demos.",
-      "Also prepared and coached Executive Heads on VR presentation delivery — ensuring the technology worked flawlessly in front of an audience seeing VR for the first time.",
+      "Built each spatial environment once and delivered it across three channels (real-time VR, in-browser web, and offline render) for 200+ high-level stakeholders across a 5-day live event. The VR builds required locked real-time performance on standalone hardware with no room for frame drops during live demos.",
+      "Also prepared and coached Executive Heads on VR presentation delivery, so the technology worked flawlessly in front of an audience seeing VR for the first time.",
     ],
     media: [
       { src: "/projects/tmx-meta-1.webp", alt: "TMX automated facility — exterior aerial with exposed high-bay racking" },

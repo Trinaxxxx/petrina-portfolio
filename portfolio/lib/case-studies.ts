@@ -60,7 +60,7 @@ const caseStudies: CaseStudy[] = [
 
     problem: {
       heading: "The Problem",
-      body: "Large-scale warehouse models were too heavy for real-time VR. Raw Revit exports — even at low complexity — created immediate GPU bottlenecks. A single grid rack component at ~44,000 triangles pushed GPU load to 99%, spiking frame latency to 27ms and dropping frame rate to an unplayable 35 FPS. At that latency, standalone VR induces motion sickness — a project-ending failure for any client demo.",
+      body: "Large-scale warehouse models were too heavy for real-time VR. Raw Revit exports, even at low complexity, created immediate GPU bottlenecks. A single grid rack component at ~44,000 triangles pushed GPU load to 99%, spiking frame latency to 27ms and dropping frame rate to an unplayable 35 FPS. At that latency, standalone VR induces motion sickness, a project-ending failure for any client demo.",
       images: [
         { src: "/projects/tmx-p1-3.png", alt: "TMX VR warehouse environment — production scale" },
         { src: "/projects/tmx-p1-5.png", alt: "TMX VR warehouse — render density at 1:1 scale" },
@@ -69,7 +69,7 @@ const caseStudies: CaseStudy[] = [
 
     technique: {
       heading: "The Technique",
-      body: "Inspired by paper-cut art, the Alpha Planes pipeline converts high-polygon structural geometry into layered, alpha-mapped 2D planes. Complex metal rack structures are photographically captured from key viewing angles, baked into transparent PNG textures, and re-applied to minimal-triangle blocking geometry. The result is a mesh that reads as three-dimensional but costs a fraction of the polygon budget.\n\nThis is not a visual cheat — the same assets that pass VR runtime performance budgets also render photorealistically in Enscape and Unreal Engine production frames.",
+      body: "Inspired by paper-cut art, the Alpha Planes pipeline converts high-polygon structural geometry into layered, alpha-mapped 2D planes. Complex metal rack structures are photographically captured from key viewing angles, baked into transparent PNG textures, and re-applied to minimal-triangle blocking geometry. The result is a mesh that reads as three-dimensional but costs a fraction of the polygon budget.\n\nThis is not a visual cheat. The same assets that pass VR runtime performance budgets also render photorealistically in Enscape and Unreal Engine production frames.",
       images: [
         { src: "/projects/alphaplanes-lod.png", alt: "Alpha Planes LOD chain — 3 detail levels across distance" },
         { src: "/projects/alphaplanes-detail.png", alt: "Clean detail render — alpha-mapped rack in Blender" },
@@ -105,7 +105,7 @@ const caseStudies: CaseStudy[] = [
 
     breakdown: {
       heading: "Component Breakdown",
-      body: "Each AMR pod is deconstructed into four structural planes — Top, Side, Middle, and Front — that together reconstruct the visual density of the full geometry with 96.5% fewer polygons. The UV layout maximises texel density across all four faces, ensuring detail holds at VR viewing distances.",
+      body: "Each AMR pod is deconstructed into four structural planes (Top, Side, Middle, and Front) that together reconstruct the visual density of the full geometry with 96.5% fewer polygons. The UV layout maximises texel density across all four faces, ensuring detail holds at VR viewing distances.",
       images: [
         {
           src: "/projects/alphaplanes-breakdown-0.png",
@@ -158,7 +158,7 @@ const caseStudies: CaseStudy[] = [
       {
         src: "/projects/alphamass-instances-1.png",
         alt: "Revit highest detail asset — full structure in view",
-        caption: "The problem: Revit highest detail asset with all of the structure in view — combined tris is 1,728,286 for the racking alone.",
+        caption: "The problem: Revit highest detail asset with all of the structure in view, combined tris is 1,728,286 for the racking alone.",
       },
       {
         src: "/projects/alphamass-instances-2.png",
@@ -168,13 +168,13 @@ const caseStudies: CaseStudy[] = [
       {
         src: "/projects/alphamass-instances-3.png",
         alt: "Alpha Plane asset — 28,860 tris",
-        caption: "Turning each modular asset into an Alpha Plane asset reduced the tris to 28,860 — freeing up performance while retaining the detail.",
+        caption: "Turning each modular asset into an Alpha Plane asset reduced the tris to 28,860, freeing up performance while retaining the detail.",
       },
     ],
 
     results: {
       heading: "Results",
-      body: "Quest 3 profiling showed a 205% increase in frame rate, reaching a locked 72 FPS. GPU overhead dropped from 99% to ~55%, creating a 44% performance buffer for higher-fidelity lighting and materials. The same performance-optimised assets used in the VR runtime render photorealistically in Enscape and Unreal Engine — proving that strict polygon budgets and visual quality are not in conflict.",
+      body: "Quest 3 profiling showed a 205% increase in frame rate, reaching a locked 72 FPS. GPU overhead dropped from 99% to ~55%, creating a 44% performance buffer for higher-fidelity lighting and materials. The same performance-optimised assets used in the VR runtime render photorealistically in Enscape and Unreal Engine, proving that strict polygon budgets and visual quality are not in conflict.",
       gif: "",
       gifAlt: "Revit vs Alpha Planes — before/after VR comparison (placeholder)",
       images: [
