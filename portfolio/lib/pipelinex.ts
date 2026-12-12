@@ -31,7 +31,7 @@ export type PipelineX = {
 };
 
 export const pipelinex: PipelineX = {
-  eyebrow: "Tool Development — Deep Dive",
+  eyebrow: "Tool Development: Deep Dive",
   title: "PipelineX",
   subtitle: "A Blender automation suite for 3D environment artists",
   tags: ["Blender", "Python", "Pipeline", "Tool Dev", "CAD / Revit"],

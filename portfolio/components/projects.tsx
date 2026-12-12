@@ -66,7 +66,7 @@ const projects: Project[] = [
   },
   {
     num: "02",
-    title: "Blender Automation Pipeline — Asset Processing",
+    title: "Blender Automation Pipeline: Asset Processing",
     tags: ["CAD/Revit", "Pipeline", "Python"],
     featured: false,
     hidden: true,
@@ -99,7 +99,7 @@ const projects: Project[] = [
   },
   {
     num: "03",
-    title: "Alpha Planes — Real-Time Optimisation",
+    title: "Alpha Planes: Real-Time Optimisation",
     tags: ["Case Study", "Optimisation", "VR Profiling"],
     featured: false,
     goal: "Standalone VR was GPU-bound at 35 FPS, with 1,000+ raw Revit racks sharing one scene.",
@@ -126,7 +126,7 @@ const projects: Project[] = [
   },
   {
     num: "04",
-    title: "PolyMind — Readiness Checks for 3D & BIM Models",
+    title: "PolyMind: Readiness Checks for 3D & BIM Models",
     tags: ["Flagship", "Grounded AI", "React / R3F", "Solo Build"],
     featured: false,
     goal: "Readying a model for web, VR, or a client meant checking it by hand. PolyMind runs the whole check in seconds. Same answer every time.",

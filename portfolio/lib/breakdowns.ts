@@ -21,7 +21,7 @@ export type Breakdown = {
 export const breakdowns: Breakdown[] = [
   {
     slug: "alpha-planes",
-    title: "Alpha Planes — Real-Time Optimisation",
+    title: "Alpha Planes: Real-Time Optimisation",
     subtitle: "Baking Revit geometry into alpha-mapped planes to hit standalone VR frame budgets",
     tags: ["Case Study", "Optimisation", "VR Profiling", "Texture Baking"],
     stats: [

@@ -119,7 +119,7 @@ export default function Contact() {
             gap: "0.5rem",
           }}
         >
-          <span>Petrina Kinzel — 3D Visualisation Artist</span>
+          <span>Petrina Kinzel · 3D Visualisation Artist</span>
           <span>© 2026 · Built for real-time</span>
         </div>
       </footer>
