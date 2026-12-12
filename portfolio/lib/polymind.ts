@@ -62,8 +62,8 @@ export const polymind: PolyMind = {
   roleline: "Solo project — product, architecture and implementation.",
   hero: "/projects/polymind-cs-overlay-1-shaded.png",
   heroAlt:
-    "PolyMind reading a building model in its shaded viewport — Flat, Wireframe, Normals, UV and Heatmap modes along the top and a live draw-call HUD.",
-  heroCaption: "A building model, read live — shaded, with wireframe, normals and heatmap a click away.",
+    "PolyMind reading a building model in its shaded viewport: Flat, Wireframe, Normals, UV and Heatmap modes along the top and a live draw-call HUD.",
+  heroCaption: "A building model, read live: shaded, with wireframe, normals and heatmap a click away.",
   liveLink: { label: "Open the live app ↗", href: "https://poly-mind-two.vercel.app/" },
 
   problem: {
@@ -119,7 +119,7 @@ export const polymind: PolyMind = {
       ],
       image: "/projects/polymind-cs-bim-data.png",
       imageAlt:
-        "BIM data panel — IFC4 with 705 elements and 2,829 property sets, element types and three storeys.",
+        "BIM data panel: IFC4 with 705 elements and 2,829 property sets, element types and three storeys.",
     },
     {
       num: "02",
@@ -132,7 +132,7 @@ export const polymind: PolyMind = {
       ],
       image: "/projects/polymind-cs-overlay-3-wireframe.png",
       imageAlt:
-        "Wireframe overlay of the building model — the actual geometry under the shading.",
+        "Wireframe overlay of the building model: the actual geometry under the shading.",
     },
     {
       num: "03",
@@ -145,7 +145,7 @@ export const polymind: PolyMind = {
       ],
       image: "/projects/polymind-cs-health-score.png",
       imageAlt:
-        "Asset health score — 69/100, judged as a large environment, capped by a GEO-DEGEN critical issue.",
+        "Asset health score: 69/100, judged as a large environment, capped by a GEO-DEGEN critical issue.",
     },
     {
       num: "04",
@@ -158,7 +158,7 @@ export const polymind: PolyMind = {
       ],
       image: "/projects/polymind-cs-overlay-5-density.png",
       imageAlt:
-        "Polygon-density heatmap of the building — where the triangle budget is actually spent.",
+        "Polygon-density heatmap of the building: where the triangle budget is actually spent.",
     },
     {
       num: "05",
@@ -186,8 +186,8 @@ export const polymind: PolyMind = {
     images: [
       { src: "/projects/polymind-cs-export-pdf.png", alt: "Exported PDF view inside PolyMind, ready to download", caption: "The report, composed in-app" },
       { src: "/projects/polymind-cs-export-viewport.png", alt: "Captured viewport view composed for the exported report", caption: "A captured viewport for the report" },
-      { src: "/projects/report-spread-1.png", alt: "Exported PDF, page 1 — overview, rendered view and project status", caption: "Exported PDF — overview & status" },
-      { src: "/projects/report-spread-2.png", alt: "Exported PDF, page 2 — BIM data and per-category metrics", caption: "Exported PDF — BIM data & metrics" },
+      { src: "/projects/report-spread-1.png", alt: "Exported PDF, page 1: overview, rendered view and project status", caption: "Exported PDF: overview & status" },
+      { src: "/projects/report-spread-2.png", alt: "Exported PDF, page 2: BIM data and per-category metrics", caption: "Exported PDF: BIM data & metrics" },
     ],
   },
 

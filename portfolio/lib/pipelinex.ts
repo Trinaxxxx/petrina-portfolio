@@ -36,7 +36,7 @@ export const pipelinex: PipelineX = {
   subtitle: "A Blender automation suite for 3D environment artists",
   tags: ["Blender", "Python", "Pipeline", "Tool Dev", "CAD / Revit"],
   hero: "/projects/pipeline-ui.png",
-  heroAlt: "PipelineX Blender plugin — full UI panel",
+  heroAlt: "PipelineX Blender plugin: full UI panel",
 
   problem: {
     heading: "The problem it solves",
@@ -71,7 +71,7 @@ export const pipelinex: PipelineX = {
       ],
       valueAdd:
         "Turns a 300-object Revit import from 2–4 hours of manual renaming into a 10-minute structured pass.",
-      imageAlt: "Batch Renamer — studio naming convention panel",
+      imageAlt: "Batch Renamer: studio naming convention panel",
     },
     {
       num: "02",
@@ -93,7 +93,7 @@ export const pipelinex: PipelineX = {
       },
       valueAdd:
         "Generates production LOD chains for a whole scene in one batch instead of half a day of manual decimate-and-rename.",
-      imageAlt: "LOD Generator — preset and aggressiveness controls",
+      imageAlt: "LOD Generator: preset and aggressiveness controls",
     },
     {
       num: "03",
@@ -112,7 +112,7 @@ export const pipelinex: PipelineX = {
       ],
       valueAdd:
         "Surfaces texel-density inconsistencies and reversed normals across the whole scene at a glance.",
-      imageAlt: "UV Checker — checker pattern with world scale lock",
+      imageAlt: "UV Checker: checker pattern with world scale lock",
     },
     {
       num: "04",
@@ -124,7 +124,7 @@ export const pipelinex: PipelineX = {
       ],
       valueAdd:
         "Keeps material node trees lean — faster compiles, smaller files, cleaner handoffs.",
-      imageAlt: "Shader Assistant — node tree analysis report",
+      imageAlt: "Shader Assistant: node tree analysis report",
     },
     {
       num: "05",
@@ -136,7 +136,7 @@ export const pipelinex: PipelineX = {
       ],
       valueAdd:
         "Swaps a material or asset variant across hundreds of instances in one operation for fast client iteration.",
-      imageAlt: "Variant Switcher — variant detection and batch swap",
+      imageAlt: "Variant Switcher: variant detection and batch swap",
     },
     {
       num: "06",
@@ -152,7 +152,7 @@ export const pipelinex: PipelineX = {
       ],
       valueAdd:
         "Auto-assigns materials to a 400-object scene by name — hours of slot-by-slot work down to one click, with consistent variation.",
-      imageAlt: "Smart Material Applier — keyword map and rules engine",
+      imageAlt: "Smart Material Applier: keyword map and rules engine",
     },
     {
       num: "07",
@@ -164,7 +164,7 @@ export const pipelinex: PipelineX = {
       ],
       valueAdd:
         "One-click origin precision for modular kits, plus transform-apply that won't corrupt shared mesh data.",
-      imageAlt: "Pivot & Transform — 3×3 origin grid",
+      imageAlt: "Pivot & Transform: 3×3 origin grid",
     },
     {
       num: "08",
@@ -176,7 +176,7 @@ export const pipelinex: PipelineX = {
       ],
       valueAdd:
         "Finds duplicate geometry and converts it to instances — large scenes load in seconds, not minutes.",
-      imageAlt: "Instancing Analyzer — duplicate topology report",
+      imageAlt: "Instancing Analyzer: duplicate topology report",
     },
     {
       num: "09",
@@ -196,7 +196,7 @@ Camera/`,
       ],
       valueAdd:
         "Builds a navigable outliner hierarchy from a flat import in one click.",
-      imageAlt: "Collection Organizer — generated outliner hierarchy",
+      imageAlt: "Collection Organizer: generated outliner hierarchy",
     },
     {
       num: "10",
@@ -212,7 +212,7 @@ Camera/`,
       ],
       valueAdd:
         "Reclaims file size from orphan data and catches export-breaking issues before handoff.",
-      imageAlt: "Scene Cleaner — validation report output",
+      imageAlt: "Scene Cleaner: validation report output",
     },
     {
       num: "11",
@@ -224,7 +224,7 @@ Camera/`,
       ],
       valueAdd:
         "One workflow for every incoming format, plus one-button USD re-export for iteration.",
-      imageAlt: "Import & Export — multi-format dialog with USD Sync",
+      imageAlt: "Import & Export: multi-format dialog with USD Sync",
     },
     {
       num: "12",
@@ -235,7 +235,7 @@ Camera/`,
       ],
       valueAdd:
         "Swaps placeholder proxies for hero assets at exact transforms in a single operation.",
-      imageAlt: "Revit Asset Replacer — proxy to hero asset swap",
+      imageAlt: "Revit Asset Replacer: proxy to hero asset swap",
     },
   ],
 

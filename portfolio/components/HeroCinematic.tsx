@@ -56,13 +56,13 @@ function wantsHighQualityVideo(): boolean {
 /* Bento of TMX stills — five new TMX META facility renders lead, three existing
    TMX stills round it out. All 16:9, cropped to fit each cell via object-fit. */
 const bento = [
-  { src: "/projects/tmx-meta-1.webp", alt: "TMX automated facility — exterior aerial with exposed high-bay racking", area: "feature" },
-  { src: "/projects/tmx-meta-2.webp", alt: "TMX facility — top-down site plan", area: "a" },
-  { src: "/projects/tmx-meta-3.webp", alt: "TMX facility — aerial view with multi-storey car park", area: "b" },
-  { src: "/projects/tmx-meta-4.webp", alt: "TMX workshop interior — vehicle alignment-hoist bays", area: "c" },
-  { src: "/projects/tmx-meta-5.webp", alt: "TMX workshop interior — service vehicle line-up", area: "d" },
-  { src: "/projects/tmx-p2-2.png", alt: "TMX facility — real-time environment detail", area: "e" },
-  { src: "/projects/project-f-1.png", alt: "Project F — environment render", area: "f" },
+  { src: "/projects/tmx-meta-1.webp", alt: "TMX automated facility: exterior aerial with exposed high-bay racking", area: "feature" },
+  { src: "/projects/tmx-meta-2.webp", alt: "TMX facility: top-down site plan", area: "a" },
+  { src: "/projects/tmx-meta-3.webp", alt: "TMX facility: aerial view with multi-storey car park", area: "b" },
+  { src: "/projects/tmx-meta-4.webp", alt: "TMX workshop interior: vehicle alignment-hoist bays", area: "c" },
+  { src: "/projects/tmx-meta-5.webp", alt: "TMX workshop interior: service vehicle line-up", area: "d" },
+  { src: "/projects/tmx-p2-2.png", alt: "TMX facility: real-time environment detail", area: "e" },
+  { src: "/projects/project-f-1.png", alt: "Project F: environment render", area: "f" },
   { src: "/projects/tmx-p1-1.png", alt: "TMX project detail", area: "g" },
 ];
 
@@ -413,7 +413,7 @@ export default function HeroCinematic() {
               basePath="/projects/vr-frames/f-"
               keys={VR_KEYS}
               hintText="Scroll through the walkthrough"
-              ariaLabel="VR walkthrough of a TMX automated logistics facility, from Revit data to a lit, walkable real-time environment — a flip book of its key moments"
+              ariaLabel="VR walkthrough of a TMX automated logistics facility, from Revit data to a lit, walkable real-time environment, a flip book of its key moments"
               style={{ marginBottom: "3.5rem" }}
             />
 

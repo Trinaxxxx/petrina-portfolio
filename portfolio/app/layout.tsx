@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     description:
       "3D visualisation artist: real-time environments, CAD/Revit integration, VR and web delivery.",
     type: "website",
-    images: [{ url: "/projects/og-cover.jpg", width: 1200, height: 630, alt: "Petrina Kinzel — VR Environment Art Showreel 2025" }],
+    images: [{ url: "/projects/og-cover.jpg", width: 1200, height: 630, alt: "Petrina Kinzel: VR Environment Art Showreel 2025" }],
   },
   twitter: {
     card: "summary_large_image",
