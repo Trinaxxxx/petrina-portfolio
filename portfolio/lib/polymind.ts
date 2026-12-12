@@ -59,7 +59,7 @@ export const polymind: PolyMind = {
   tags: ["Flagship", "Grounded AI", "React / R3F", "Client-side", "Solo Build"],
   lede:
     "Drop in an IFC, SketchUp, glTF, FBX, OBJ or USD file. PolyMind tells you whether the model is ready to use on each platform, and answers questions about it in plain language. The file never leaves your machine.",
-  roleline: "Solo project — product, architecture and implementation.",
+  roleline: "Solo project: product, architecture and implementation.",
   hero: "/projects/polymind-cs-overlay-1-shaded.png",
   heroAlt:
     "PolyMind reading a building model in its shaded viewport: Flat, Wireframe, Normals, UV and Heatmap modes along the top and a live draw-call HUD.",
@@ -72,9 +72,9 @@ export const polymind: PolyMind = {
       "Before a scene can run in a web viewer or VR, or go to a client, someone has to check it by hand:",
     steps: ["Find the expensive geometry", "Spot the platform blockers", "Track down missing data"],
     body:
-      "That means opening the scene file, hunting for the problem, and re-exporting — every time, with a different answer depending on who looked. I built PolyMind to run the whole check in seconds and give the same answer every time.",
+      "That means opening the scene file, hunting for the problem, and re-exporting, every time, with a different answer depending on who looked. I built PolyMind to run the whole check in seconds and give the same answer every time.",
     scope:
-      "Scope: model health and readiness — not clash detection, code compliance, or quantity takeoff.",
+      "Scope: model health and readiness, not clash detection, code compliance, or quantity takeoff.",
   },
 
   stats: [
@@ -93,7 +93,7 @@ export const polymind: PolyMind = {
     {
       kick: "Guidance",
       heading: "AI guidance made for artists",
-      body: "Plain-language, developer-level advice on what to fix and how — the direction a TD would give, without waiting for one.",
+      body: "Plain-language, developer-level advice on what to fix and how, the direction a TD would give, without waiting for one.",
     },
     {
       kick: "Reporting",
@@ -115,7 +115,7 @@ export const polymind: PolyMind = {
       lead: "Open any common format and PolyMind reads what is inside.",
       points: [
         "BIM / IFC: schema, elements, property sets, disciplines, spaces, storeys",
-        "The sample here is IFC4 — 705 elements, 2,829 property sets, three storeys",
+        "The sample here is IFC4, 705 elements, 2,829 property sets, three storeys",
       ],
       image: "/projects/polymind-cs-bim-data.png",
       imageAlt:
@@ -140,7 +140,7 @@ export const polymind: PolyMind = {
       name: "Tells you if it will run on each platform",
       lead: "A clear verdict, scored against the model's real budget.",
       points: [
-        "One health score, capped by any critical issue — here 69/100, GEO-DEGEN",
+        "One health score, capped by any critical issue, here 69/100, GEO-DEGEN",
         "Names the single change the next platform still needs",
       ],
       image: "/projects/polymind-cs-health-score.png",
@@ -167,7 +167,7 @@ export const polymind: PolyMind = {
       lead: "Ask what to fix first, or why a model is too heavy for mobile.",
       points: [
         "Answers only from the model's own report",
-        "Cites the rule and the exact number — never invents one",
+        "Cites the rule and the exact number, never invents one",
       ],
       image: "/projects/polymind-cs-ai-chat.png",
       imageAlt:
@@ -199,7 +199,7 @@ export const polymind: PolyMind = {
       items: [
         "web-ifc (IFC), openskp (SketchUp), glTF, FBX, OBJ, USD",
         "Deterministic analysis builds a JSON report",
-        "Published scoring rubric gives health and findings — each flag traces to a rule ID (GEO-OPEN, OPT-LOD) with its point cost",
+        "Published scoring rubric gives health and findings: each flag traces to a rule ID (GEO-OPEN, OPT-LOD) with its point cost",
       ],
     },
     serverless: {
@@ -240,7 +240,7 @@ export const polymind: PolyMind = {
     intro: "The chat endpoint is public, so it's built so no one can run up the API bill.",
     points: [
       { title: "Keys stay server-side", body: "They never reach the browser." },
-      { title: "Hard usage limits", body: "Rate-limited per user and globally — every call capped and time-boxed." },
+      { title: "Hard usage limits", body: "Rate-limited per user and globally: every call capped and time-boxed." },
       { title: "No tools, no blast radius", body: "The AI can only return text to the person who uploaded the file." },
     ],
   },
