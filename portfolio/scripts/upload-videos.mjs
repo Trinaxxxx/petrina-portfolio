@@ -21,6 +21,7 @@ if (!token) {
 
 const files = [
   "projects/hero-bg.mp4",
+  "projects/hero-bg-lite.mp4", // phones/tablets get this 1280×720 encode
   "projects/vr-walkthrough.mp4",
   "projects/hero-vr.mp4",
 ];
@@ -28,7 +29,13 @@ const files = [
 let base = null;
 for (const rel of files) {
   const local = path.join(process.cwd(), "public", rel);
-  const data = await readFile(local);
+  let data;
+  try {
+    data = await readFile(local);
+  } catch {
+    console.log(`skipped   ${rel}  (not found locally)`);
+    continue;
+  }
   const blob = await put(rel, data, {
     access: "public",
     addRandomSuffix: false, // keep clean, predictable pathnames

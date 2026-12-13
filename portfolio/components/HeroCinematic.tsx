@@ -25,32 +25,56 @@ const SHOW_BENTO = false;
    offset so its top meets the nav's bottom edge, hard rule, PC and mobile. */
 const NAV_H = 60;
 
-/* Adaptive hero clip. Capable devices on a good connection get the full-quality
-   1600×900 original; low-spec or constrained devices get the lighter 1280×720
-   encode (~4MB vs ~10MB). Decided post-mount, navigator is unavailable during
-   SSR, so the <source> in markup stays the lite file as a safe default. */
+/* Hero clip. It autoplays straight from the server HTML, so the browser starts
+   the download while the page is still parsing, not after hydration. The file
+   is picked by screen width with <source media>: wide screens get the 1600×900
+   original (~10MB), phones/tablets the 1280×720 encode (~4MB).
+   The clip opens on 4 pure-black frames (0–0.13s), so `#t=0.14` starts playback
+   on the first lit frame, and HERO_POSTER is that exact frame (ffmpeg -ss 0.15),
+   so the still → video handoff is invisible: the picture just starts moving. */
 const HERO_VIDEO_HQ = "projects/hero-bg.mp4"; // 1600×900, ~10MB
 const HERO_VIDEO_LITE = "projects/hero-bg-lite.mp4"; // 1280×720, ~4MB
+const HERO_START = "#t=0.14";
+const HERO_POSTER = "/projects/hero-first-frame.jpg";
 
-function wantsHighQualityVideo(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const nav = navigator as Navigator & {
-    connection?: { saveData?: boolean; effectiveType?: string; downlink?: number };
-    deviceMemory?: number;
-  };
-  const conn = nav.connection;
-  // Network signals (Chromium only; absent on Safari/Firefox, where we skip them).
-  if (conn?.saveData) return false;
+const heroVideoHtml =
+  `<video muted autoplay loop playsinline preload="auto" poster="${HERO_POSTER}" aria-hidden="true" ` +
+  `style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.3)">` +
+  `<source src="${mediaUrl(HERO_VIDEO_HQ)}${HERO_START}" type="video/mp4" media="(min-width: 1024px)">` +
+  `<source src="${mediaUrl(HERO_VIDEO_LITE)}${HERO_START}" type="video/mp4">` +
+  // Safety net: if the lite file is missing from Blob (it was never uploaded
+  // before 2026-12, see scripts/upload-videos.mjs), the browser falls through
+  // to the next <source>, so phones still get the HQ clip instead of a still.
+  `<source src="${mediaUrl(HERO_VIDEO_HQ)}${HERO_START}" type="video/mp4">` +
+  `</video>`;
+
+/* Save-Data or a 2g/3g connection (Chromium only) → skip the clip; the lit
+   first-frame still is the whole hero. */
+function isConstrainedConnection(): boolean {
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   const et = conn?.effectiveType ?? "";
-  if (et && et !== "4g") return false; // 2g / 3g / slow-2g → lite
-  if (typeof conn?.downlink === "number" && conn.downlink > 0 && conn.downlink < 5) return false; // <5 Mbps → lite
-  // Device signals. hardwareConcurrency is broadly available (incl. iOS);
-  // deviceMemory is Chromium only. A low core count or <4GB RAM → lite.
-  const cores = navigator.hardwareConcurrency ?? 0;
-  if (cores && cores < 4) return false;
-  const mem = nav.deviceMemory ?? 0;
-  if (mem && mem < 4) return false;
-  return true; // capable device on a good (or unknown) connection → HQ original
+  return !!conn?.saveData || et === "slow-2g" || et === "2g" || et === "3g";
+}
+
+/* Abort the clip's download and leave the poster frame showing. */
+function stopVideo(v: HTMLVideoElement) {
+  v.pause();
+  v.querySelectorAll("source").forEach((s) => s.remove());
+  v.removeAttribute("src");
+  v.load();
+}
+
+/* Autoplay normally just works. iOS Low Power Mode refuses it but honours a real
+   gesture, so on refusal retry play() on the first tap/scroll. Returns cleanup. */
+function ensurePlaying(v: HTMLVideoElement): () => void {
+  v.muted = true; // iOS wants muted set at the property level
+  if (!v.paused) return () => {};
+  const events = ["touchstart", "pointerdown", "click", "scroll"] as const;
+  const retry = () => { v.play().catch(() => {}); };
+  const disarm = () => events.forEach((ev) => window.removeEventListener(ev, retry));
+  v.addEventListener("playing", disarm, { once: true });
+  v.play().catch(() => events.forEach((ev) => window.addEventListener(ev, retry, { once: true, passive: true })));
+  return disarm;
 }
 
 /* Bento of TMX stills, five new TMX META facility renders lead, three existing
@@ -91,12 +115,8 @@ export default function HeroCinematic() {
   const bentoRef = useRef<HTMLDivElement>(null);
   const labelsWrapRef = useRef<HTMLDivElement>(null);
 
-  // Hero background clip, plays immediately (above the fold).
-  const heroVideoRef = useRef<HTMLVideoElement>(null);
-  // autoStart is off so the clip isn't fetched before the capability check below
-  // picks which file to load, otherwise a capable device would fetch the lite
-  // <source> first, then swap to HQ (a double download).
-  const { ready: heroReady, start: startHeroVideo } = useCinematicVideo(heroVideoRef, { autoStart: false });
+  // Hero background clip, autoplays from the server HTML (see heroVideoHtml).
+  const heroClipRef = useRef<HTMLDivElement>(null);
 
   // VR act, the walkthrough clip. Deferred fetch (primed a beat before the VR
   // act reveals), then played from frame 0 at the reveal.
@@ -116,8 +136,11 @@ export default function HeroCinematic() {
     const stage = stageRef.current;
     if (!section || !stage) return;
 
+    const heroVideo = heroClipRef.current?.querySelector("video") ?? null;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduceMotion) {
+      // The reduced-motion layout has no hero clip; stop the autoplaying download.
+      if (heroVideo) stopVideo(heroVideo);
       // Post-mount read: SSR can't know the preference (reading it in a useState
       // initializer would cause a hydration mismatch for reduced-motion visitors).
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -129,11 +152,14 @@ export default function HeroCinematic() {
 
     const isMobile = window.matchMedia("(max-width: 767px)").matches;
 
-    // Pick the hero clip for this device, then start it (poster holds until it
-    // plays). Capable → HQ original; low-spec/constrained → lite encode.
-    const hv = heroVideoRef.current;
-    if (hv) hv.src = mediaUrl(wantsHighQualityVideo() ? HERO_VIDEO_HQ : HERO_VIDEO_LITE);
-    startHeroVideo();
+    // The hero clip is already downloading/playing from the HTML. Constrained
+    // connections stop it (the first-frame still stays); everyone else gets an
+    // iOS Low Power Mode safety net.
+    let stopHeroRetry = () => {};
+    if (heroVideo) {
+      if (isConstrainedConnection()) stopVideo(heroVideo);
+      else stopHeroRetry = ensurePlaying(heroVideo);
+    }
 
     const textGroup = textGroupRef.current!;
     const lines = [eyebrowRef.current!, titleRef.current!, subheadRef.current!];
@@ -261,35 +287,19 @@ export default function HeroCinematic() {
       tl.call(primeVr, [], Math.max(0.5, vrRevealAt - 2));
     }, section);
 
-    return () => ctx.revert();
-    // startHeroVideo/primeVr/startVr are stable useCallbacks, so this runs once.
-  }, [startHeroVideo, primeVr, startVr]);
+    return () => {
+      stopHeroRetry();
+      ctx.revert();
+    };
+    // primeVr/startVr are stable useCallbacks, so this runs once.
+  }, [primeVr, startVr]);
 
+  // Rendered as raw HTML so `muted` + `autoplay` reach the server markup (React
+  // only sets `muted` as a property, and browsers block unmuted autoplay), which
+  // lets the clip start before hydration. scale(1.3) crops the letterbox bars
+  // baked into the footage; no fade, since the poster IS the first frame.
   const heroVideoEl = (
-    <video
-      ref={heroVideoRef}
-      muted
-      loop
-      playsInline
-      preload="none"
-      poster="/projects/hero-poster.jpg"
-      aria-hidden="true"
-      style={{
-        position: "absolute",
-        inset: 0,
-        width: "100%",
-        height: "100%",
-        objectFit: "cover",
-        // Zoom in to crop the blank/empty edges baked into the source footage so
-        // the clip fully fills the frame (PC + mobile), matching the VR clip.
-        transform: "scale(1.3)",
-        opacity: heroReady ? 1 : 0,
-        transition: "opacity 1200ms ease",
-      }}
-    >
-      {/* Safe default for no-JS / SSR; the effect swaps in HQ on capable devices. */}
-      <source src={mediaUrl(HERO_VIDEO_LITE)} type="video/mp4" />
-    </video>
+    <div ref={heroClipRef} style={{ position: "absolute", inset: 0 }} dangerouslySetInnerHTML={{ __html: heroVideoHtml }} />
   );
 
   // VR walkthrough clip, primed as the VR act nears, played from frame 0 at the
@@ -393,13 +403,18 @@ export default function HeroCinematic() {
             hidden behind the nav bar. NAV_H must match nav.tsx height (60px). */}
         {/* Hero background video, poster underlay + cross-fading clip. zIndex 0. */}
         <div ref={heroVidWrapRef} aria-hidden="true" style={{ position: "absolute", top: NAV_H, left: 0, right: 0, bottom: 0, zIndex: 0 }}>
-          <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/projects/hero-poster.jpg)", backgroundSize: "cover", backgroundPosition: "center" }} />
+          {/* The poster frame has the same letterbox bars baked in as the clip,
+              so it gets the clip's exact scale(1.3) crop, otherwise the first
+              paint shows the black bars and the framing jumps when the video fades in. */}
+          <div style={{ position: "absolute", inset: 0, backgroundImage: `url(${HERO_POSTER})`, backgroundSize: "cover", backgroundPosition: "center", transform: "scale(1.3)" }} />
           {heroVideoEl}
           <div style={{ position: "absolute", inset: 0, background: "linear-gradient(105deg, rgba(16,20,30,0.68) 0%, rgba(16,20,30,0.42) 45%, rgba(16,20,30,0.14) 100%), linear-gradient(to bottom, rgba(16,20,30,0.08) 0%, rgba(16,20,30,0.30) 60%, rgba(16,20,30,0.82) 100%)" }} />
         </div>
 
         {/* VR footage stage, poster underlay + cross-fading clip + scrim. zIndex 1. */}
-        <div ref={vrVidWrapRef} style={{ position: "absolute", top: NAV_H, left: 0, right: 0, bottom: 0, zIndex: 1, background: "var(--pk-bg)" }}>
+        {/* Starts hidden in the server HTML (matching the GSAP initial state), so
+            the VR poster never flashes over the hero before hydration. */}
+        <div ref={vrVidWrapRef} style={{ position: "absolute", top: NAV_H, left: 0, right: 0, bottom: 0, zIndex: 1, background: "var(--pk-bg)", opacity: 0, visibility: "hidden", transform: "scale(1.08)" }}>
           <div className="vr-poster" style={{ position: "absolute", inset: 0, backgroundImage: "url(/projects/hero-vr-poster.jpg)", backgroundSize: "cover", backgroundPosition: "center" }} aria-hidden="true" />
           {vrVideoEl}
           <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: "linear-gradient(to bottom, rgba(16,20,30,0.30) 0%, rgba(16,20,30,0.12) 45%, rgba(16,20,30,0.55) 100%)" }} />
@@ -422,7 +437,9 @@ export default function HeroCinematic() {
             pointerEvents: "none",
           }}
         >
-          <div ref={textGroupRef}>
+          {/* Server HTML starts at the timeline's initial offset (GSAP sets the
+              same y: 14vh), so the headline doesn't jump down after hydration. */}
+          <div ref={textGroupRef} style={{ transform: "translateY(14vh)" }}>
             <p ref={eyebrowRef} style={{ fontFamily: "var(--pk-mono)", fontSize: "12px", color: "var(--pk-accent)", letterSpacing: "0.1em", marginBottom: "1.25rem", textShadow: "0 1px 6px rgba(16,20,30,0.92), 0 1px 2px rgba(16,20,30,0.9)" }}>
               Petrina Kinzel · 3D Visualisation Artist
             </p>
