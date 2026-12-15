@@ -41,6 +41,11 @@ const nextConfig: NextConfig = {
   // loader in layout.tsx) on the build server, though local builds pass. Pinning
   // both to this folder keeps them aligned regardless of parent-dir lockfiles.
   outputFileTracingRoot: import.meta.dirname,
+  async redirects() {
+    return [
+      { source: "/case-study/blender-automation", destination: "/#work", permanent: false },
+    ];
+  },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

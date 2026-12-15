@@ -35,7 +35,7 @@ export const pipelinex: PipelineX = {
   title: "PipelineX",
   subtitle: "A Blender automation suite for 3D environment artists",
   tags: ["Blender", "Python", "Pipeline", "Tool Dev", "CAD / Revit"],
-  hero: "/projects/pipeline-ui.png",
+  hero: "",
   heroAlt: "PipelineX Blender plugin, full UI panel",
 
   problem: {

@@ -84,7 +84,6 @@ const projects: Project[] = [
     ],
     outcome: "Adopted across studio production. Setup that used to take days runs in minutes.",
     media: [
-      { src: "/projects/pipeline-ui.png", alt: "PipelineX Blender plugin, full UI panel" },
       { src: "", alt: "Collection Organizer, tool demo", type: "placeholder" as const },
       { src: "", alt: "Revit Asset Replacer, script walkthrough", type: "placeholder" as const },
       { src: "", alt: "Scene cleanup, before / after", type: "placeholder" as const },
@@ -93,7 +92,6 @@ const projects: Project[] = [
       { src: "", alt: "Batch export, pipeline output", type: "placeholder" as const },
     ],
     mediaLayout: "tall-right",
-    caseStudy: "/case-study/blender-automation",
     link: { label: "View on GitHub ↗", href: "https://github.com/Trinaxxxx" },
   },
   {
