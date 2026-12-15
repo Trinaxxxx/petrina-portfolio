@@ -392,6 +392,8 @@ export default function AiToolsPage() {
         {/* Thumbnail strip + caption + swipe hint — sticky */}
         <div
           style={{
+            // A one-item picker is noise, so it only shows with several tools.
+            display: aiTools.length > 1 ? "block" : "none",
             padding: "0.7rem 0 0.6rem",
             borderBottom: "0.5px solid var(--pk-border)",
             background: "var(--pk-bg)",
@@ -463,7 +465,7 @@ export default function AiToolsPage() {
       <div
         className="at-tablet"
         style={{
-          gridTemplateColumns: "1fr 1fr",
+          gridTemplateColumns: aiTools.length > 1 ? "1fr 1fr" : "1fr",
           gap: "1px",
           background: "var(--pk-border)",
           border: "0.5px solid var(--pk-border)",

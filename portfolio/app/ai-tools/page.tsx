@@ -5,7 +5,7 @@ import AiToolsPage from "@/components/AiToolsPage";
 export const metadata: Metadata = {
   title: "AI-Assisted Tooling · Petrina Kinzel",
   description:
-    "AI tools built for real production: PolyMind, a grounded readiness checker for 3D and BIM models, and Job Matcher, an AI job-shortlisting app.",
+    "PolyMind checks whether a Revit (IFC), SketchUp or other 3D model is ready for web or VR, and shows what to fix.",
 };
 
 export default function Page() {

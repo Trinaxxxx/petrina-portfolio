@@ -16,9 +16,11 @@ export type AiTool = {
   media: MediaItem[];
   externalLink?: { label: string; href: string };
   caseStudyHref?: string;
+  /** Keeps the entry (and its route) but leaves it out of every list. */
+  hidden?: boolean;
 };
 
-export const aiTools: AiTool[] = [
+const allAiTools: AiTool[] = [
   {
     slug: "polymind",
     title: "PolyMind",
@@ -46,6 +48,7 @@ export const aiTools: AiTool[] = [
   },
   {
     slug: "job-search-agent",
+    hidden: true,
     title: "Job Matcher",
     subtitle: "A full-stack AI web app that scores, ranks and explains job matches. Designed and built solo with Next.js, TypeScript, Postgres and Gemini.",
     tags: ["Working Prototype", "Full-Stack AI", "Explainable AI", "Next.js / Gemini", "Solo Build"],
@@ -69,3 +72,5 @@ export const aiTools: AiTool[] = [
     caseStudyHref: "/ai-tools/job-matcher",
   },
 ];
+
+export const aiTools: AiTool[] = allAiTools.filter((t) => !t.hidden);
