@@ -201,6 +201,11 @@ export default function HeroCinematic() {
       // steps) where the trackpad's finer steps hid it.
       const PILLAR_HOLD = 1.9;
 
+      // Scroll progress (0…1) that rests on each pillar's dwell, filled in once
+      // the timeline is built (see below). The snap below reads this so a swipe
+      // settles ON a pillar instead of flying past it — that's the reading pause.
+      let pillarSnaps: number[] = [];
+
       const tl = gsap.timeline({
         defaults: { ease: "power3.out" },
         scrollTrigger: {
@@ -212,6 +217,25 @@ export default function HeroCinematic() {
           pin: stage,
           scrub: isMobile ? 0.6 : 1.1,
           ...(isMobile ? {} : { anticipatePin: 1 }),
+          // When scrolling stops near a pillar, ease to rest exactly on its
+          // dwell so the caption holds on screen long enough to read, instead of
+          // coming and going inside a single trackpad swipe. Snap only engages
+          // within a pillar's neighbourhood (the function returns the raw value
+          // elsewhere), so Acts 1–4 and leaving the hero stay free-scrolling.
+          snap: {
+            snapTo: (value) => {
+              if (pillarSnaps.length === 0) return value;
+              let nearest = pillarSnaps[0];
+              for (const s of pillarSnaps) {
+                if (Math.abs(s - value) < Math.abs(nearest - value)) nearest = s;
+              }
+              const span = pillarSnaps.length > 1 ? pillarSnaps[1] - pillarSnaps[0] : 0.12;
+              return Math.abs(nearest - value) <= span * 0.7 ? nearest : value;
+            },
+            duration: { min: 0.25, max: 0.6 },
+            ease: "power2.inOut",
+            delay: 0.08,
+          },
         },
       });
 
@@ -267,6 +291,8 @@ export default function HeroCinematic() {
       labelEls.forEach((el, i) => {
         tl.call(() => setActive(i), [], ">");
         tl.to(el, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<");
+        // Mark the start of this pillar's dwell so the snap can rest on it.
+        tl.addLabel(`pillar${i}`);
         tl.to({}, { duration: PILLAR_HOLD });
         tl.to(el, { opacity: 0, y: -36, filter: "blur(8px)", duration: 0.9, ease: "power2.in" }, ">");
       });
@@ -285,6 +311,11 @@ export default function HeroCinematic() {
       // the visitor starts scrolling down. primeVr is idempotent.
       const vrRevealAt = tl.labels.vrReveal ?? 0;
       tl.call(primeVr, [], Math.max(0.5, vrRevealAt - 2));
+
+      // Timeline is fully built now, so its duration is final: convert each
+      // pillar's dwell-centre into a scroll-progress value for the snap above.
+      const total = tl.duration() || 1;
+      pillarSnaps = labelEls.map((_, i) => ((tl.labels[`pillar${i}`] ?? 0) + PILLAR_HOLD / 2) / total);
     }, section);
 
     return () => {
