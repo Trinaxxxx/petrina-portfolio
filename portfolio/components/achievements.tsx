@@ -1,7 +1,6 @@
 "use client";
 
 type AchievementItem =
-  | { type: "text";   title: string; body: string; loc: string }
   | { type: "video";  title: string; body: string; loc: string; embedSrc: string }
   | { type: "social"; title: string; body: string; loc: string; embedSrc: string; embedHeight: number };
 
@@ -20,12 +19,6 @@ const items: AchievementItem[] = [
     loc: "Brisbane, AU",
     embedSrc: "https://www.linkedin.com/embed/feed/update/urn:li:ugcPost:7275977702296182784?compact=1",
     embedHeight: 399,
-  },
-  {
-    type: "text",
-    title: "Blender Pipeline Automation, 50% Efficiency Gain",
-    body: "Designed and shipped a Blender Python toolkit, asset replacement, material assignment, scene cleanup, collection organisation, that cut manual environment setup by 40–60% across studio production.",
-    loc: "Brisbane / Bangkok",
   },
 ];
 
@@ -60,47 +53,7 @@ function MediaPanel({ item }: { item: AchievementItem }) {
     );
   }
 
-  // text type, visual stats panel
-  return (
-    <div
-      style={{
-        width: "100%",
-        height: "100%",
-        minHeight: "260px",
-        background: "var(--pk-bg3)",
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "center",
-        alignItems: "center",
-        gap: "2rem",
-        padding: "3rem 2rem",
-      }}
-    >
-      {[
-        { val: "40–60%", label: "Pipeline time reduction" },
-        { val: "100s",   label: "Assets automated" },
-        { val: "Python", label: "Blender scripting" },
-      ].map((s) => (
-        <div key={s.val} style={{ textAlign: "center" }}>
-          <div
-            style={{
-              fontSize: "1.6rem",
-              fontWeight: 300,
-              color: "var(--pk-accent)",
-              fontFamily: "var(--pk-mono)",
-              lineHeight: 1,
-              marginBottom: "0.3rem",
-            }}
-          >
-            {s.val}
-          </div>
-          <div style={{ fontSize: "var(--text-label)", color: "var(--pk-muted)", letterSpacing: "0.04em" }}>
-            {s.label}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+  return null;
 }
 
 export default function Achievements() {

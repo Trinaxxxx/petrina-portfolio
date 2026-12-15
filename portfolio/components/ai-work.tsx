@@ -6,9 +6,9 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 gsap.registerPlugin(ScrollTrigger);
 
 const timeline = [
-  { span: "3 months", note: "Manual baseline", days: 90 },
-  { span: "3 weeks", note: "First GPT scripts", days: 21 },
-  { span: "1 week", note: "Mature pipeline", days: 7 },
+  { span: "3 months", note: "Bespoke builds", days: 90 },
+  { span: "1 month", note: "Standard templates", days: 30 },
+  { span: "1 week", note: "Automated setup", days: 7 },
 ];
 
 export default function AiWork() {
@@ -93,12 +93,11 @@ export default function AiWork() {
               marginBottom: "2rem",
             }}
           >
-            One client environment used to eat three months of repetitive
-            manual work. I paired with GPT to write the Blender Python for
-            it, tool by tool, until the repetition was gone. That pipeline
-            now runs at studio scale, with two more AI-built tools in
-            production behind it, proof that artists can prototype the
-            tooling that actually fits our workflow.
+            At TMX, a new client environment took about three months. I led the
+            move to standard templates and folder structures, which cut it to
+            about one month. An automation tool I then built brought it down to
+            about one week. The original tool is confidential, so it is not
+            shown here.
           </p>
           <a
             href="/ai-tools"
@@ -113,7 +112,7 @@ export default function AiWork() {
               paddingBottom: "2px",
             }}
           >
-            View all AI tools <span className="pk-arrow-glyph" aria-hidden="true">→</span>
+            See a tool I can share <span className="pk-arrow-glyph" aria-hidden="true">→</span>
           </a>
         </div>
 
@@ -121,7 +120,7 @@ export default function AiWork() {
         <div className="ai-teaser-timeline" ref={timelineRef}>
           {timeline.map((t, i) => {
             // Bar width tracks the duration on a log scale (90 days = full width)
-            // so the strip visibly collapses months → weeks → days.
+            // so the strip visibly collapses months → month → week.
             const frac = Math.log(t.days) / Math.log(90);
             const isLast = i === timeline.length - 1;
             const color = isLast ? "var(--pk-copper)" : "var(--pk-accent)";

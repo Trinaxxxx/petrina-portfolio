@@ -73,7 +73,6 @@ const projects: Project[] = [
     goal: "Take the repetition out of CAD-to-environment conversion, asset replacement, materials, cleanup, and organisation, all in one pass.",
     role: "Sole tool developer, designed, built, and shipped the addon suite.",
     results: [
-      ["Impact", "40–60% time saved"],
       ["Scale", "100s of assets"],
       ["Stack", "Blender + Python"],
       ["Users", "Studio production team"],
