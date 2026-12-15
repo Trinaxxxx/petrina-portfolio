@@ -36,7 +36,7 @@ export default function Contact() {
             Let&rsquo;s connect.
           </h2>
           <p style={{ color: "var(--pk-muted)", fontSize: "var(--text-lead)", lineHeight: 1.55, maxWidth: "46ch", margin: "0 auto 2.5rem" }}>
-            Open to 3D Visualisation Artist roles across the 3D environment space. Happy to chat about a project or a role.
+            Open to architectural visualisation roles in Brisbane, remote, or with relocation. Happy to chat about a project or a role.
           </p>
 
           <div style={{ display: "flex", justifyContent: "center", gap: "1rem", flexWrap: "wrap" }}>
@@ -112,7 +112,7 @@ export default function Contact() {
           gap: "0.5rem",
         }}
       >
-        <span>Petrina Kinzel, 3D Visualisation Artist</span>
+        <span>Petrina Kinzel, Architectural Visualiser</span>
         <span>© 2026 · Built for real-time</span>
       </footer>
     </>

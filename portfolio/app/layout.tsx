@@ -19,21 +19,21 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://petrina-portfolio.vercel.app"),
-  title: "Petrina Kinzel | 3D Visualisation Artist",
+  title: "Petrina Kinzel | Architectural Visualiser, Real-Time & VR",
   description:
-    "3D visualisation artist: real-time environments, CAD/Revit integration, VR and web delivery.",
+    "Architectural visualiser in Brisbane. Renders, animations and VR walkthroughs from Revit and CAD models.",
   openGraph: {
-    title: "Petrina Kinzel | 3D Visualisation Artist",
+    title: "Petrina Kinzel | Architectural Visualiser, Real-Time & VR",
     description:
-      "3D visualisation artist: real-time environments, CAD/Revit integration, VR and web delivery.",
+      "Architectural visualiser in Brisbane. Renders, animations and VR walkthroughs from Revit and CAD models.",
     type: "website",
     images: [{ url: "/projects/og-cover.jpg", width: 1200, height: 630, alt: "Petrina Kinzel · VR Environment Art Showreel 2025" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Petrina Kinzel | 3D Visualisation Artist",
+    title: "Petrina Kinzel | Architectural Visualiser, Real-Time & VR",
     description:
-      "3D visualisation artist: real-time environments, CAD/Revit integration, VR and web delivery.",
+      "Architectural visualiser in Brisbane. Renders, animations and VR walkthroughs from Revit and CAD models.",
     images: ["/projects/og-cover.jpg"],
   },
 };
