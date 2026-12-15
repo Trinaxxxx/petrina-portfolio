@@ -51,7 +51,6 @@ export const breakdowns: Breakdown[] = [
       { label: "Platform", value: "VR · Web · Render" },
       { label: "Location", value: "Bangkok, TH" },
       { label: "Role", value: "Technical Lead" },
-      { label: "Environments", value: "40+ projects" },
     ],
     summary: [
       "Led the 2-month technical build for the international TMX Metaverse launch in Bangkok. Responsible for the full production pipeline from asset creation through to live VR deployment.",
