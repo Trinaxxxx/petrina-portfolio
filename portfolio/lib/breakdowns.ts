@@ -25,15 +25,15 @@ export const breakdowns: Breakdown[] = [
     subtitle: "Baking Revit geometry into alpha-mapped planes to hit standalone VR frame budgets",
     tags: ["Case Study", "Optimisation", "VR Profiling", "Texture Baking"],
     stats: [
-      { label: "Frame Time", value: "27ms → 7ms" },
-      { label: "Poly Reduction", value: "96.5%" },
-      { label: "FPS Gain", value: "35 → 72 FPS" },
+      { label: "Frame Time", value: "27 ms → 14 ms" },
+      { label: "Triangles per unit, at distance", value: "1,846 → 64" },
+      { label: "FPS Gain", value: "37 → 72 FPS" },
       { label: "Scale", value: "1,000+ instances" },
     ],
     summary: [
       "Solved GPU-critical performance failures in standalone VR by developing the Alpha Planes pipeline — baking complex Revit geometry into optimised alpha-mapped planes that maintain photorealistic density at a fraction of the polygon cost.",
       "The warehouse had 1,000+ instanced rack units. Each rack was a dense Revit import with thousands of polygons. At scale this made real-time rendering impossible. Alpha Planes replaced each rack with a 4-plane card set — Top, Side, Middle, Front — baked at high resolution.",
-      "Frame latency dropped from 27ms to 7ms and frame rate locked at 72 FPS, clearing the standalone VR requirement with 44% GPU headroom to spare.",
+      "Frame time dropped from 27 ms to 14 ms (37 to 72 FPS), clearing the standalone VR requirement. GPU load fell from 99% to about 55%.",
     ],
     media: [
       { src: "/projects/alphaplanes-lod.png",      alt: "Alpha Planes — LOD chain across 3 detail levels" },

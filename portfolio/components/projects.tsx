@@ -102,12 +102,12 @@ const projects: Project[] = [
     title: "Alpha Planes: Real-Time Optimisation",
     tags: ["Case Study", "Optimisation", "VR Profiling"],
     featured: false,
-    goal: "Standalone VR was GPU-bound at 35 FPS, 1,000+ raw Revit racks sharing one scene.",
+    goal: "Standalone VR was GPU-bound at 37 FPS, 1,000+ raw Revit racks sharing one scene.",
     role: "Devised the technique and made it a repeatable production pass.",
     results: [
-      ["Frame Time", "27ms → 7ms"],
-      ["Poly Reduction", "96.5%"],
-      ["FPS", "35 → 72 (locked)"],
+      ["Frame Time", "27 ms → 14 ms"],
+      ["Triangles per unit, at distance", "1,846 → 64"],
+      ["FPS", "37 → 72 (locked)"],
       ["Scale", "1,000+ instances"],
     ],
     decisions: [
