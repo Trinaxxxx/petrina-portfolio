@@ -193,7 +193,7 @@ export default function AiWork() {
         }
         @media (max-width: 900px) {
           section#ai-work > div {
-            grid-template-columns: 1fr;
+            grid-template-columns: 1fr !important;
           }
         }
         @media (prefers-reduced-motion: reduce) {
