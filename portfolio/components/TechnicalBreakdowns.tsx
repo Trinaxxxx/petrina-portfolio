@@ -115,9 +115,9 @@ function heroOf(b: Breakdown): MediaItem | undefined {
   return b.media.find((m) => m.src && m.type !== "placeholder") ?? b.media[0];
 }
 
-/* Short label for the strip caption (drops subtitle-in-parens and em-dash tail). */
+/* Short label for the strip caption (drops subtitle-in-parens and colon tail). */
 function shortTitle(title: string): string {
-  return title.split(" — ")[0].split(" (")[0];
+  return title.split(": ")[0].split(" (")[0];
 }
 
 /* ── Mobile card ─────────────────────────────────────────── */

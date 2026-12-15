@@ -9,7 +9,7 @@ const stack = [
 const principles: { heading: string; body: string }[] = [
   {
     heading: "Design direction",
-    body: "Palette, type scale and layout rules were set before any code. The tooling built inside those constraints — it didn't invent them.",
+    body: "Palette, type scale and layout rules were set before any code. The tooling built inside those constraints; it didn't invent them.",
   },
   {
     heading: "Technical ownership",
@@ -72,7 +72,7 @@ export default function Colophon() {
             marginBottom: "2.75rem",
           }}
         >
-          I ran this portfolio like a production job — scoped the work,
+          I ran this portfolio like a production job: scoped the work,
           directed the tooling, reviewed every change. The direction and the
           calls were mine.
         </p>
