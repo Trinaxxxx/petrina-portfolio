@@ -26,6 +26,7 @@ export async function generateMetadata({
     return {
       title: `${polymind.title} · ${polymind.subtitle} | Petrina Kinzel`,
       description: polymind.lede,
+      alternates: { canonical: `/case-study/${slug}` },
     };
   }
   const study = getCaseStudy(slug);
@@ -33,6 +34,7 @@ export async function generateMetadata({
   return {
     title: `${study.title} · ${study.subtitle} | Petrina Kinzel`,
     description: study.summary,
+    alternates: { canonical: `/case-study/${slug}` },
   };
 }
 

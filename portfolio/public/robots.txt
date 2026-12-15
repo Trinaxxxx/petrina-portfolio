@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://petrinakinzel.com/sitemap.xml
+Sitemap: https://petrina-portfolio.vercel.app/sitemap.xml

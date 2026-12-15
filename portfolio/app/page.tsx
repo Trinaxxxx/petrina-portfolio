@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Nav from "@/components/nav";
 import HeroCinematic from "@/components/HeroCinematic";
 import About from "@/components/about";
@@ -7,6 +8,10 @@ import Process from "@/components/process";
 import Achievements from "@/components/achievements";
 import Colophon from "@/components/colophon";
 import Contact from "@/components/contact";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 export default function Home() {
   return (

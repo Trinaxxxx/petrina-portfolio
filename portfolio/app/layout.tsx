@@ -53,7 +53,6 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`} data-scroll-behavior="smooth">
       <head>
-        <link rel="canonical" href="https://petrina-portfolio.vercel.app/" />
         <link rel="preconnect" href="https://www.youtube.com" />
         <link rel="preconnect" href="https://www.linkedin.com" />
         <link rel="dns-prefetch" href="https://www.youtube.com" />

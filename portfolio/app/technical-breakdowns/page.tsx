@@ -3,6 +3,7 @@ import Nav from "@/components/nav";
 import TechnicalBreakdowns from "@/components/TechnicalBreakdowns";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/technical-breakdowns" },
   title: "Technical Breakdowns · Petrina Kinzel",
   description:
     "Deep-dive process breakdowns: CAD-to-real-time pipelines, Blender Python automation, and real-time VR optimisation techniques.",
