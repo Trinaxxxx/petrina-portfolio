@@ -69,7 +69,7 @@ const caseStudies: CaseStudy[] = [
 
     technique: {
       heading: "The Technique",
-      body: "Inspired by paper-cut art, the Alpha Planes pipeline converts high-polygon structural geometry into layered, alpha-mapped 2D planes. Complex metal rack structures are photographically captured from key viewing angles, baked into transparent PNG textures, and re-applied to minimal-triangle blocking geometry. The result is a mesh that reads as three-dimensional but costs a fraction of the polygon budget.\n\nThis is not a visual cheat, the same assets that pass VR runtime performance budgets also render photorealistically in Enscape and Unreal Engine production frames.",
+      body: "Inspired by paper-cut art, the Alpha Planes pipeline converts high-polygon structural geometry into layered, alpha-mapped 2D planes. Complex metal rack structures are photographically captured from key viewing angles, baked into transparent PNG textures, and re-applied to minimal-triangle blocking geometry. The result is a mesh that reads as three-dimensional but costs a fraction of the polygon budget.\n\nThis is not a visual cheat, the same assets that pass VR runtime performance budgets also render photorealistically in Enscape production frames.",
       images: [
         { src: "/projects/alphaplanes-lod.png", alt: "Alpha Planes LOD chain, 3 detail levels across distance" },
         { src: "/projects/alphaplanes-detail.png", alt: "Clean detail render, alpha-mapped rack in Blender" },
@@ -174,7 +174,7 @@ const caseStudies: CaseStudy[] = [
 
     results: {
       heading: "Results",
-      body: "Quest 3 profiling showed the technique nearly doubled the frame rate, from 37 to a locked 72 FPS. GPU load fell from 99% to about 55%, leaving room for higher-fidelity lighting and materials. Racking was only part of the load. Building structure and office and warehouse fit-outs also came in heavy from Revit. Across full sites, triangle counts typically fell by around 95%, ranging from 60% to 98% depending on the project. The same performance-optimised assets used in the VR runtime render photorealistically in Enscape and Unreal Engine, proving that strict polygon budgets and visual quality are not in conflict.",
+      body: "Quest 3 profiling showed the technique nearly doubled the frame rate, from 37 to a locked 72 FPS. GPU load fell from 99% to about 55%, leaving room for higher-fidelity lighting and materials. Racking was only part of the load. Building structure and office and warehouse fit-outs also came in heavy from Revit. Across full sites, triangle counts typically fell by around 95%, ranging from 60% to 98% depending on the project. The same performance-optimised assets used in the VR runtime render photorealistically in Enscape, proving that strict polygon budgets and visual quality are not in conflict.",
       gif: "",
       gifAlt: "Revit vs Alpha Planes, before/after VR comparison",
       images: [
@@ -191,7 +191,7 @@ const caseStudies: CaseStudy[] = [
     },
 
     techStack: {
-      pipeline: ["Autodesk Revit", "Blender (Python)", "glTF / glb", "KTX2", "Unreal Engine", "OVR Metrics"],
+      pipeline: ["Autodesk Revit", "Blender (Python)", "glTF / glb", "KTX2", "Unity-based VR platform", "Enscape", "OVR Metrics"],
       skills: ["Mesh Optimisation", "Texture Baking", "Alpha Masking", "LOD Systems", "Draw Call Reduction", "VR Profiling"],
     },
   },
