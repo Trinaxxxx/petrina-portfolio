@@ -15,7 +15,7 @@ const items: AchievementItem[] = [
   {
     type: "social",
     title: "Autodesk Workshop XR, Beta Partnership",
-    body: "Chosen as primary Technical Lead to stress-test Autodesk's XR collaboration tools inside real industrial production. My feedback on spatial review workflows and API limits fed directly into the final platform release.",
+    body: "As part of TMX's beta team, I gave Autodesk feedback on Workshop XR. I showed their team how I prepare 3D building models for VR, and shared what I had learned from working across different VR platforms.",
     loc: "Brisbane, AU",
     embedSrc: "https://www.linkedin.com/embed/feed/update/urn:li:ugcPost:7275977702296182784?compact=1",
     embedHeight: 399,
