@@ -53,7 +53,7 @@ const caseStudies: CaseStudy[] = [
 
     stats: [
       { label: "Triangles per unit, at distance", prefix: "1,846 → ", staticDisplay: "64" },
-      { label: "Frame Latency", prefix: "27 ms → ", staticDisplay: "14 ms" },
+      { label: "Frame Time", prefix: "27 → ", staticDisplay: "14\u00a0ms" },
       { label: "Frame Rate", prefix: "37 → ", staticDisplay: "72 FPS" },
       { label: "Instances Rendered", staticDisplay: "1,000+" },
     ],
