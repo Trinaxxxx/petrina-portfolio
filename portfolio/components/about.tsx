@@ -7,26 +7,25 @@ import FadeContent from "@/components/FadeContent";
 type Stat = { value: number; suffix: string; label: string } | { staticDisplay: string; label: string };
 
 const stats: Stat[] = [
-  { value: 3,   suffix: "+", label: "Years professional experience" },
-  { value: 50,  suffix: "%", label: "Pipeline time reduction" },
+  { value: 3,   suffix: "",  label: "Years in visualisation" },
+  { value: 40,  suffix: "+", label: "VR walkthroughs and scenes, with the TMX team" },
   { value: 200, suffix: "+", label: "Stakeholders, TMX launch" },
   { staticDisplay: "1:1",   label: "VR scale environments" },
 ];
 
-// Three deliberate categories, not an exhaustive tool list, the way an
-// environment artist who writes her own tooling actually thinks about the work.
+// Three groups, ordered by what an architecture studio looks for first.
 const skills = [
   {
-    title: "Environment Craft",
-    items: ["Modular environment design", "PBR materials & texturing", "LOD generation & optimisation", "Topology & mesh cleanup"],
+    title: "Visualisation",
+    items: ["Interior and exterior renders", "Enscape, Twinmotion and Photoshop", "Fly-through animation", "Lighting and composition", "PBR materials (Substance Painter and Designer)"],
   },
   {
-    title: "Real-Time & VR",
-    items: ["Unity VR delivery", "VR performance budgeting", "1:1 scale environments", "Blender EEVEE real-time"],
+    title: "VR and real-time",
+    items: ["VR walkthroughs at 1:1 scale (Unity-based platform)", "Web 3D", "Headset performance", "Live client demos"],
   },
   {
-    title: "Pipeline Engineering",
-    items: ["Blender Python tooling", "CAD / Revit integration", "Asset & naming QA systems", "Git / version control"],
+    title: "Revit and CAD workflow",
+    items: ["Revit, Navisworks and IFC import", "SketchUp", "Modelling from 2D plans", "Model cleanup", "Blender and Python automation"],
   },
 ];
 
@@ -67,8 +66,8 @@ export default function About() {
             />
           </div>
           <p style={{ color: "var(--pk-muted)", fontSize: "var(--text-lead)", lineHeight: "var(--leading-body)", maxWidth: "62ch", margin: 0 }}>
-            <strong style={{ color: "var(--pk-heading)", fontWeight: 500 }}>3D Visualisation Artist</strong>, three years across APAC on the Design, Architecture &amp; Innovation team at TMX Transform. I turn Revit and CAD data into shippable Unity environments, with AI tooling I write to automate the repetitive work. Now in{" "}
-            <strong style={{ color: "var(--pk-heading)", fontWeight: 500 }}>Brisbane</strong> and open to remote or relocation.
+            <strong style={{ color: "var(--pk-heading)", fontWeight: 500 }}>Architectural visualiser</strong> with three years turning Revit and CAD models into renders, animations and VR walkthroughs. At TMX Transform I helped deliver 40+ VR walkthroughs and interactive scenes used for design validation, bids and client sign-off. Based in{" "}
+            <strong style={{ color: "var(--pk-heading)", fontWeight: 500 }}>Brisbane</strong>, Australian citizen, open to remote or relocation.
           </p>
         </div>
       </FadeContent>
