@@ -63,9 +63,9 @@ export default function AlphaPlanesViewer({
   const stateRef = useRef(state);
   const uid = useId();
 
-  const standIn = state.variant === "heavy" ? !models.heavy : !models.alpha[state.lod];
-  const anyStandIn = !models.heavy || models.alpha.some((u) => !u);
-  const heavyLabel = models.heavy ? "Revit model" : "Detailed geometry";
+  const standIn = state.variant === "heavy" ? !models.heavy[state.lod] : !models.alpha;
+  const anyStandIn = !models.alpha || models.heavy.some((u) => !u);
+  const heavyLabel = models.heavy.some(Boolean) ? "Revit model" : "Detailed geometry";
 
   function launch() {
     const small = window.matchMedia("(max-width: 767px)").matches;
@@ -395,9 +395,13 @@ export default function AlphaPlanesViewer({
                   <button
                     key={l}
                     type="button"
-                    aria-pressed={state.variant === "alpha" && state.lod === l}
-                    disabled={state.variant !== "alpha"}
-                    title={["Near: full card set with shelf trays", "Mid: outer cards and back face", "Far: the 4-plane card set"][l]}
+                    aria-pressed={state.variant === "heavy" && state.lod === l}
+                    disabled={state.variant !== "heavy"}
+                    title={
+                      state.variant !== "heavy"
+                        ? "Detail levels apply to the Revit model; Alpha Planes is a single model"
+                        : ["Near: full detail", "Mid: simplified, no bolts or perforations", "Far: blocking geometry"][l]
+                    }
                     onClick={() => update({ lod: l })}
                   >
                     LOD{l}

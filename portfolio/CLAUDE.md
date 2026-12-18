@@ -106,10 +106,11 @@ Shown in two places: the "At a glance" section of `/case-study/alpha-planes` (dr
 
 - `AlphaPlanesViewer.tsx`: client shell. Poster + launch button; three.js and `engine.ts` load via dynamic `import()` only on click. Phones and touch tablets open full screen.
 - `engine.ts`: plain three.js. Instanced rendering, render-on-demand, two-pass render so the HUD counts only the asset. `types.ts` stays three-free so pages don't bundle three.
-- `standins.ts`: stand-in models built in code (Alpha Planes cards cut from `/projects/alphamass-baked.png`; a detailed CAD-style rack). The UI tags them "Stand-in model".
+- `standins.ts`: stand-in models built in code (Alpha Planes cards cut from `/projects/alphamass-baked.png`; a detailed CAD-style rack at LOD0-2). The UI tags them "Stand-in model".
+- LODs belong to the Revit model only; the Alpha Planes asset is a single model, so the viewer's Detail level control is enabled only for the Revit model.
 - `glb.ts`: loads real exports (Draco/KTX2/meshopt). Decoders are self-hosted in `public/decoders/`; the CSP in `next.config.ts` allows `'wasm-unsafe-eval'`, `worker-src blob:` and `connect-src blob:` for them.
 
-**Swapping in real models:** drop files into `public/models/alpha-planes/` and rebuild. `lib/alpha-planes-models.ts` checks at build time for `rack-heavy.glb` (Revit detail; the button then reads "Revit model") and `rack-alpha-lod0.glb` / `-lod1` / `-lod2`. A missing file keeps its stand-in. In alpha files, name meshes or their parents `Top`, `Side`, `Middle`, `Front` (or `Back`) so the explode view can move them; use alphaMode MASK.
+**Swapping in real models:** drop files into `public/models/alpha-planes/` and rebuild. `lib/alpha-planes-models.ts` checks at build time for `rack-heavy-lod0.glb` / `-lod1` / `-lod2` (the Revit model's LODs; the button then reads "Revit model") and `rack-alpha.glb` (the Alpha Planes asset). A missing file keeps its stand-in. In the alpha file, name meshes or their parents `Top`, `Side`, `Middle`, `Front` (or `Back`) so the explode view can move them; use alphaMode MASK.
 
 Posters (`/projects/alphaplanes-viewer-poster.webp`, `-compare.webp`) are screenshots of the viewer itself; regenerate them when the real models land.
 

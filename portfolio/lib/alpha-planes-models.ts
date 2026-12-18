@@ -4,12 +4,12 @@
 // matching stand-in for the real model with no code change. A missing file
 // keeps its stand-in.
 //
-//   rack-heavy.glb        the Revit-detail rack (before)
-//   rack-alpha-lod0.glb   Alpha Planes, near detail
-//   rack-alpha-lod1.glb   Alpha Planes, mid detail
-//   rack-alpha-lod2.glb   Alpha Planes, far detail (the 4-plane card set)
+//   rack-heavy-lod0.glb   Revit model, near detail (before)
+//   rack-heavy-lod1.glb   Revit model, mid detail
+//   rack-heavy-lod2.glb   Revit model, far detail
+//   rack-alpha.glb        the Alpha Planes asset (after); it has no LODs
 //
-// In the alpha files, name the plane meshes (or their parent objects) Top, Side,
+// In the alpha file, name the plane meshes (or their parent objects) Top, Side,
 // Middle and Front so the explode view can move them apart.
 
 import fs from "node:fs";
@@ -25,7 +25,7 @@ function url(file: string): string | null {
 
 export function getAlphaPlanesModelUrls(): AlphaPlanesModelUrls {
   return {
-    heavy: url("rack-heavy.glb"),
-    alpha: [url("rack-alpha-lod0.glb"), url("rack-alpha-lod1.glb"), url("rack-alpha-lod2.glb")],
+    heavy: [url("rack-heavy-lod0.glb"), url("rack-heavy-lod1.glb"), url("rack-heavy-lod2.glb")],
+    alpha: url("rack-alpha.glb"),
   };
 }

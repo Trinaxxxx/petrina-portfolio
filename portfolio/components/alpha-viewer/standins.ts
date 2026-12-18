@@ -6,8 +6,9 @@
 //
 // Detailed stand-in: the same rack silhouette modelled as separate elements
 // (bevelled uprights, trays, bin fronts, bolts, casters), one mesh per element
-// the way a CAD export arrives. Its triangle count is whatever this geometry
-// really has; the HUD measures it, nothing here is tuned to a target.
+// the way a CAD export arrives, at three LODs like the Revit model. Its
+// triangle counts are whatever this geometry really has; the HUD measures
+// them, nothing here is tuned to a target.
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -85,8 +86,8 @@ const DIRS = {
   left: new THREE.Vector3(-1, 0, 0),
 };
 
-/** Alpha Planes stand-in at a given LOD. LOD2 is the 4-plane card set. */
-export function buildAlphaStandIn(atlas: THREE.Texture, lod: Lod): UnitModel {
+/** Alpha Planes stand-in. One model: the Alpha Planes asset has no LODs. */
+export function buildAlphaStandIn(atlas: THREE.Texture): UnitModel {
   const parts: THREE.BufferGeometry[] = [
     // Front: the open shelf face with its coloured bin fronts.
     card(W, H, R.ladder, DIRS.front, at(0, H / 2, D / 2)),
@@ -97,17 +98,11 @@ export function buildAlphaStandIn(atlas: THREE.Texture, lod: Lod): UnitModel {
     card(W, H, R.tall, ZERO, at(0, H / 2, 0)),
     // Top: the tray, seen from above.
     card(W, D, R.square, DIRS.top, at(0, H, 0, 0, -Math.PI / 2)),
-  ];
-
-  if (lod <= 1) {
     // Back face, so the unit reads from behind.
-    parts.push(card(W, H, R.ladder, DIRS.back, at(0, H / 2, -D / 2, Math.PI)));
-  }
-
-  if (lod === 0) {
-    // A tray card at each shelf, so oblique views up close read as shelving.
-    for (const y of SHELVES) parts.push(card(W * 0.96, D * 0.96, R.bin, ZERO, at(0, y, 0, 0, -Math.PI / 2)));
-  }
+    card(W, H, R.ladder, DIRS.back, at(0, H / 2, -D / 2, Math.PI)),
+  ];
+  // A tray card at each shelf, so oblique views read as shelving.
+  for (const y of SHELVES) parts.push(card(W * 0.96, D * 0.96, R.bin, ZERO, at(0, y, 0, 0, -Math.PI / 2)));
 
   const geometry = mergeGeometries(parts)!;
   parts.forEach((p) => p.dispose());
@@ -150,6 +145,7 @@ function standInLabels(): UnitLabel[] {
 
 /** Box with rounded, bevelled edges, centred on the origin. */
 function roundedBox(w: number, h: number, d: number, r: number, segs = 3): THREE.BufferGeometry {
+  if (segs <= 0) return new THREE.BoxGeometry(w, h, d);
   const rr = Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4);
   const shape = new THREE.Shape();
   const x = -w / 2 + rr;
@@ -178,7 +174,7 @@ function roundedBox(w: number, h: number, d: number, r: number, segs = 3): THREE
 }
 
 /** Roll-formed C-channel upright, open side facing `open` (radians about y). */
-function cChannel(size: number, t: number, len: number, open: number): THREE.BufferGeometry {
+function cChannel(size: number, t: number, len: number, open: number, slotted: boolean, bevel: boolean): THREE.BufferGeometry {
   const s = size / 2;
   const lip = size * 0.28;
   const shape = new THREE.Shape();
@@ -196,10 +192,10 @@ function cChannel(size: number, t: number, len: number, open: number): THREE.Buf
   shape.lineTo(-s, s);
   shape.closePath();
   // Perforation slots down the web, the way racking uprights are punched.
-  const slots = 34;
+  const slots = slotted ? 34 : 0;
   const g = new THREE.ExtrudeGeometry(shape, {
     depth: len,
-    bevelEnabled: true,
+    bevelEnabled: bevel,
     bevelThickness: t * 0.3,
     bevelSize: t * 0.3,
     bevelSegments: 2,
@@ -229,23 +225,57 @@ function bolt(): THREE.BufferGeometry {
   return g;
 }
 
-function caster(): THREE.BufferGeometry {
-  const plate = roundedBox(0.09, 0.008, 0.09, 0.006, 3);
+function caster(d: Detail): THREE.BufferGeometry {
+  if (d.casterRadial === 0) {
+    // Far LOD: the caster is a block.
+    const block = new THREE.BoxGeometry(0.06, 0.11, 0.06);
+    block.translate(0, 0.055, 0);
+    return toNonIndexed(block);
+  }
+  const plate = roundedBox(0.09, 0.008, 0.09, 0.006, d.segs);
   plate.translate(0, 0.105, 0);
-  const swivel = new THREE.CylinderGeometry(0.022, 0.022, 0.012, 24);
-  swivel.translate(0, 0.094, 0);
-  const forkL = roundedBox(0.006, 0.07, 0.04, 0.002, 2);
+  const forkL = roundedBox(0.006, 0.07, 0.04, 0.002, Math.min(d.segs, 2));
   forkL.translate(-0.022, 0.06, 0);
   const forkR = forkL.clone();
   forkR.translate(0.044, 0, 0);
-  const wheel = new THREE.CylinderGeometry(0.035, 0.035, 0.028, 28);
+  const wheel = new THREE.CylinderGeometry(0.035, 0.035, 0.028, d.casterRadial);
   wheel.rotateZ(Math.PI / 2);
   wheel.translate(0, 0.035, 0);
-  const hub = new THREE.CylinderGeometry(0.014, 0.014, 0.036, 16);
-  hub.rotateZ(Math.PI / 2);
-  hub.translate(0, 0.035, 0);
-  return mergeGeometries([plate, swivel, forkL, forkR, wheel, hub].map(toNonIndexed))!;
+  const parts = [plate, forkL, forkR, wheel];
+  if (d.bolts) {
+    const swivel = new THREE.CylinderGeometry(0.022, 0.022, 0.012, 24);
+    swivel.translate(0, 0.094, 0);
+    const hub = new THREE.CylinderGeometry(0.014, 0.014, 0.036, 16);
+    hub.rotateZ(Math.PI / 2);
+    hub.translate(0, 0.035, 0);
+    parts.push(swivel, hub);
+  }
+  return mergeGeometries(parts.map(toNonIndexed))!;
 }
+
+/** What each detailed LOD keeps, near (0) to far (2). */
+type Detail = {
+  /** Bevel and curve segments on rounded parts; 0 = plain boxes. */
+  segs: number;
+  /** C-channel uprights (else box posts), with punched slots and bevels. */
+  channel: boolean;
+  slots: boolean;
+  bevel: boolean;
+  /** Bolts, plus the caster swivel and hub. */
+  bolts: boolean;
+  ribs: boolean;
+  trayWalls: boolean;
+  rims: boolean;
+  /** Caster wheel segments; 0 = a block. */
+  casterRadial: number;
+  braceRadial: number;
+};
+
+const DETAIL: Record<Lod, Detail> = {
+  0: { segs: 3, channel: true, slots: true, bevel: true, bolts: true, ribs: true, trayWalls: true, rims: true, casterRadial: 28, braceRadial: 14 },
+  1: { segs: 1, channel: true, slots: false, bevel: false, bolts: false, ribs: false, trayWalls: true, rims: true, casterRadial: 12, braceRadial: 6 },
+  2: { segs: 0, channel: false, slots: false, bevel: false, bolts: false, ribs: false, trayWalls: false, rims: false, casterRadial: 0, braceRadial: 4 },
+};
 
 function toNonIndexed(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const out = g.index ? g.toNonIndexed() : g;
@@ -263,8 +293,9 @@ function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return g;
 }
 
-/** Detailed rack: the same silhouette, as separate CAD-style elements. */
-export function buildDetailedStandIn(): UnitModel {
+/** Detailed rack at a given LOD: the same silhouette, as separate CAD-style elements. */
+export function buildDetailedStandIn(lod: Lod): UnitModel {
+  const d = DETAIL[lod];
   const metal = new THREE.MeshStandardMaterial({ color: 0x3a404c, metalness: 0.75, roughness: 0.38 });
   const panel = new THREE.MeshStandardMaterial({ color: 0x22262e, metalness: 0.35, roughness: 0.55 });
   const zinc = new THREE.MeshStandardMaterial({ color: 0xa7adb6, metalness: 0.9, roughness: 0.28 });
@@ -284,10 +315,17 @@ export function buildDetailedStandIn(): UnitModel {
   for (const [sx, sz] of corners) {
     const x = sx * (W / 2 - post / 2);
     const z = sz * (D / 2 - post / 2);
-    const upright = cChannel(post, t, postLen, sx > 0 ? Math.PI : 0);
+    let upright: THREE.BufferGeometry;
+    if (d.channel) {
+      upright = cChannel(post, t, postLen, sx > 0 ? Math.PI : 0, d.slots, d.bevel);
+    } else {
+      upright = new THREE.BoxGeometry(post, postLen, post);
+      upright.translate(0, postLen / 2, 0);
+    }
     upright.translate(x, base, z);
     add(merge([upright]), metal);
 
+    if (!d.bolts) continue;
     const bolts: THREE.BufferGeometry[] = [];
     for (const y of [base + 0.02, ...SHELVES, H - 0.02]) {
       for (const dy of [-0.012, 0.012]) {
@@ -304,21 +342,25 @@ export function buildDetailedStandIn(): UnitModel {
   const tw = W - post * 2;
   const td = D - post * 2;
   for (const y of [base + 0.01, ...SHELVES]) {
-    const plate = roundedBox(tw, 0.012, td, 0.004, 3);
+    const plate = roundedBox(tw, 0.012, td, 0.004, d.segs);
     plate.translate(0, y, 0);
-    const rear = roundedBox(tw, 0.05, 0.008, 0.003, 3);
-    rear.translate(0, y + 0.025, -td / 2 + 0.004);
-    const sideL = roundedBox(0.008, 0.05, td, 0.003, 3);
-    sideL.translate(-tw / 2 + 0.004, y + 0.025, 0);
-    const sideR = sideL.clone();
-    sideR.translate(tw - 0.008, 0, 0);
-    add(merge([plate, rear, sideL, sideR]), panel);
+    const tray = [plate];
+    if (d.trayWalls) {
+      const rear = roundedBox(tw, 0.05, 0.008, 0.003, d.segs);
+      rear.translate(0, y + 0.025, -td / 2 + 0.004);
+      const sideL = roundedBox(0.008, 0.05, td, 0.003, d.segs);
+      sideL.translate(-tw / 2 + 0.004, y + 0.025, 0);
+      const sideR = sideL.clone();
+      sideR.translate(tw - 0.008, 0, 0);
+      tray.push(rear, sideL, sideR);
+    }
+    add(merge(tray), panel);
   }
 
   // Coloured bin fronts above each shelf, two strips per level.
   SHELVES.forEach((y, i) => {
     const pair = STRIP_OFFSETS.map((dy) => {
-      const s = roundedBox(tw - 0.02, 0.03, 0.014, 0.005, 3);
+      const s = roundedBox(tw - 0.02, 0.03, 0.014, 0.005, d.segs);
       s.translate(0, y + dy, D / 2 - post / 2);
       return s;
     });
@@ -327,10 +369,10 @@ export function buildDetailedStandIn(): UnitModel {
 
   // Side panels with pressed stiffening ribs.
   for (const sx of [1, -1]) {
-    const sheet = roundedBox(0.01, postLen - 0.06, td, 0.004, 3);
+    const sheet = roundedBox(0.01, postLen - 0.06, td, 0.004, d.segs);
     sheet.translate(sx * (W / 2 - post / 2), base + postLen / 2, 0);
-    const ribs = [0.25, 0.5, 0.75].map((f) => {
-      const r = roundedBox(0.008, 0.025, td - 0.08, 0.004, 3);
+    const ribs = (d.ribs ? [0.25, 0.5, 0.75] : []).map((f) => {
+      const r = roundedBox(0.008, 0.025, td - 0.08, 0.004, d.segs);
       r.translate(sx * (W / 2 - post / 2 + 0.008), base + postLen * f, 0);
       return r;
     });
@@ -339,15 +381,15 @@ export function buildDetailedStandIn(): UnitModel {
 
   // Top tray with a raised rim.
   {
-    const top = roundedBox(W, 0.016, D, 0.005, 3);
+    const top = roundedBox(W, 0.016, D, 0.005, d.segs);
     top.translate(0, H - 0.008, 0);
-    const rims = [
+    const rims = (d.rims ? [
       [W, 0.04, 0.01, 0, D / 2 - 0.005],
       [W, 0.04, 0.01, 0, -D / 2 + 0.005],
       [0.01, 0.04, D, W / 2 - 0.005, 0],
       [0.01, 0.04, D, -W / 2 + 0.005, 0],
-    ].map(([w, h, d, x, z]) => {
-      const r = roundedBox(w, h, d, 0.004, 3);
+    ] : []).map(([w, h, dd, x, z]) => {
+      const r = roundedBox(w, h, dd, 0.004, d.segs);
       r.translate(x, H + 0.02, z);
       return r;
     });
@@ -359,7 +401,7 @@ export function buildDetailedStandIn(): UnitModel {
     const span = Math.hypot(tw, postLen - 0.1);
     const angle = Math.atan2(tw, postLen - 0.1);
     const braces = [angle, -angle].map((a) => {
-      const c = new THREE.CylinderGeometry(0.008, 0.008, span, 14);
+      const c = new THREE.CylinderGeometry(0.008, 0.008, span, d.braceRadial);
       c.rotateZ(a);
       c.translate(0, base + postLen / 2, -D / 2 + post / 2);
       return c;
@@ -369,7 +411,7 @@ export function buildDetailedStandIn(): UnitModel {
 
   // Casters and the base frame.
   for (const [sx, sz] of corners) {
-    const c = caster();
+    const c = caster(d);
     c.translate(sx * (W / 2 - 0.06), 0, sz * (D / 2 - 0.06));
     add(merge([c]), rubber);
   }
@@ -379,8 +421,8 @@ export function buildDetailedStandIn(): UnitModel {
       [W, 0.03, 0.04, 0, -D / 2 + 0.02],
       [0.04, 0.03, D, W / 2 - 0.02, 0],
       [0.04, 0.03, D, -W / 2 + 0.02, 0],
-    ].map(([w, h, d, x, z]) => {
-      const r = roundedBox(w, h, d, 0.006, 3);
+    ].map(([w, h, dd, x, z]) => {
+      const r = roundedBox(w, h, dd, 0.006, d.segs);
       r.translate(x, base + 0.015, z);
       return r;
     });

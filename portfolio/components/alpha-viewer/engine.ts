@@ -174,19 +174,19 @@ export class AlphaViewerEngine {
   // ── Internals ───────────────────────────────────────────────────────────────
 
   private keyOf(variant: Variant, lod: Lod): string {
-    return variant === "heavy" ? "heavy" : `alpha-${lod}`;
+    return variant === "heavy" ? `heavy-${lod}` : "alpha";
   }
 
   private async build(variant: Variant, lod: Lod): Promise<Entry> {
-    const url = variant === "heavy" ? this.opts.models.heavy : this.opts.models.alpha[lod];
+    const url = variant === "heavy" ? this.opts.models.heavy[lod] : this.opts.models.alpha;
     let model: UnitModel;
     if (url) {
       const { loadGlbUnit } = await import("./glb");
       model = await loadGlbUnit(url, this.renderer, { explodable: variant === "alpha" });
     } else if (variant === "heavy") {
-      model = buildDetailedStandIn();
+      model = buildDetailedStandIn(lod);
     } else {
-      model = buildAlphaStandIn(await this.loadAtlas(), lod);
+      model = buildAlphaStandIn(await this.loadAtlas());
     }
 
     const group = new THREE.Group();
@@ -261,7 +261,7 @@ export class AlphaViewerEngine {
     const s = entry.model.size;
     // One unit: frame the rack itself (its bounds are padded for the explode).
     // Many: frame the laid-out floor.
-    const e = count === 1 ? entry.model.explodeDistance * 0.85 : 0; // headroom for the explode
+    const e = count === 1 ? this.headroom(entry) * 0.85 : 0;
     const box = new THREE.Box3(new THREE.Vector3(-s.x / 2 - e, 0, -s.z / 2 - e), new THREE.Vector3(s.x / 2 + e, s.y + e, s.z / 2 + e));
     if (count > 1) {
       for (const mesh of entry.meshes) {
@@ -289,9 +289,18 @@ export class AlphaViewerEngine {
     this.dirty = true;
   }
 
+  /**
+   * Room around a single unit: the explode reach, or the same proportion for a
+   * model that can't explode, so swapping models keeps one framing.
+   */
+  private headroom(entry: Entry): number {
+    const { x, z } = entry.model.size;
+    return entry.model.explodable ? entry.model.explodeDistance : 0.6 * Math.max(x, z);
+  }
+
   private footprint(entry: Entry): THREE.Vector4 {
     const { x, y, z } = entry.model.size;
-    return new THREE.Vector4(x, y, z, entry.model.explodable ? entry.model.explodeDistance : 0);
+    return new THREE.Vector4(x, y, z, this.headroom(entry));
   }
 
   private sizeChanged(entry: Entry): boolean {

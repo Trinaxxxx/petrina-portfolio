@@ -6,14 +6,16 @@ export type Lod = 0 | 1 | 2;
 export type PartName = "Top" | "Side" | "Middle" | "Front";
 
 export type AlphaPlanesModelUrls = {
-  heavy: string | null;
-  alpha: [string | null, string | null, string | null];
+  /** Revit model, LOD0 (near) to LOD2 (far). */
+  heavy: [string | null, string | null, string | null];
+  /** Alpha Planes asset: one model, no LODs. */
+  alpha: string | null;
 };
 
 export type ViewerStats = {
   /** Triangles drawn in the last frame, across every visible instance. */
   triangles: number;
-  /** Triangles in a single unit of the current model and LOD. */
+  /** Triangles in a single unit of the current model (and LOD, for Revit). */
   trianglesPerUnit: number;
   /** Draw calls in the last frame. */
   drawCalls: number;
