@@ -15,6 +15,8 @@ export type Breakdown = {
   summary: string[];
   media: MediaItem[];
   caseStudyHref?: string;
+  /** Shows the Revit vs Alpha Planes 3D comparison above the media. */
+  viewer?: { poster: string; posterAlt: string; fullViewerHref: string };
   externalLink?: { label: string; href: string };
 };
 
@@ -41,6 +43,11 @@ export const breakdowns: Breakdown[] = [
       { src: "/projects/alphamass-bts.png",        alt: "Production BTS, Blender optimisation workflow" },
     ],
     caseStudyHref: "/case-study/alpha-planes",
+    viewer: {
+      poster: "/projects/alphaplanes-viewer-compare.webp",
+      posterAlt: "Detailed rack geometry beside the Alpha Planes version in the 3D viewer",
+      fullViewerHref: "/case-study/alpha-planes#overview",
+    },
   },
   {
     slug: "tmx",

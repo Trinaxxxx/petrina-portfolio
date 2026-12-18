@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Nav from "@/components/nav";
 import TechnicalBreakdowns from "@/components/TechnicalBreakdowns";
+import { getAlphaPlanesModelUrls } from "@/lib/alpha-planes-models";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/technical-breakdowns" },
@@ -14,7 +15,7 @@ export default function Page() {
     <>
       <Nav />
       <main style={{ paddingTop: "60px" }}>
-        <TechnicalBreakdowns />
+        <TechnicalBreakdowns viewerModels={getAlphaPlanesModelUrls()} />
       </main>
     </>
   );

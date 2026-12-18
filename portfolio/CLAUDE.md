@@ -26,7 +26,7 @@ The `.claude/launch.json` (at repo root) runs `npm run dev` from `portfolio/` on
 
 **Case study route** (`app/case-study/[slug]/page.tsx`) — async server component that awaits `params`, resolves slug via `lib/case-studies.ts`, returns `notFound()` if missing. Content rendered by `components/CaseStudyPage.tsx` (client component).
 
-`three` / `@react-three/fiber` were removed 2026-07-08 (nothing imported them); reinstall when the Phase 4 GLB viewer lands.
+`three` is back (2026-12-18) for the Alpha Planes 3D viewer, used as plain three.js (no `@react-three/fiber`) and loaded only when a visitor clicks the viewer's launch button. See "Alpha Planes 3D viewer" below.
 
 ---
 
@@ -70,7 +70,7 @@ Installed via `npx shadcn@latest add "@react-bits/ComponentName-TS-CSS"`. Regist
 | `Silk.tsx` | WebGL silk-shader canvas via `@react-three/fiber`. `frameloop="always"` — blocks screenshot tools. |
 | `Stepper.tsx` + `.css` | Installed but not used on any page. Colors patched to sage green. |
 
-Animation deps: `motion` (v12), `gsap` + `gsap/ScrollTrigger`, `@react-three/fiber`, `three`.
+Animation deps: `motion` (v12), `gsap` + `gsap/ScrollTrigger`, `three` (Alpha Planes viewer only).
 
 `components/ui/` contains shadcn primitives (Badge, Button, Card, Separator, NavigationMenu). `Badge` is actively used in `projects.tsx`. Check here before installing a component that may already exist.
 
@@ -100,6 +100,21 @@ Static assets in `public/projects/` — filenames must be URL-safe. Rename via P
 
 ---
 
+### Alpha Planes 3D viewer (`components/alpha-viewer/`)
+
+Shown in two places: the "At a glance" section of `/case-study/alpha-planes` (driven by `glance` in `lib/case-studies.ts`, `mode="full"`) and the Alpha Planes entry on `/technical-breakdowns` (driven by `viewer` in `lib/breakdowns.ts`, `mode="compare"`).
+
+- `AlphaPlanesViewer.tsx`: client shell. Poster + launch button; three.js and `engine.ts` load via dynamic `import()` only on click. Phones and touch tablets open full screen.
+- `engine.ts`: plain three.js. Instanced rendering, render-on-demand, two-pass render so the HUD counts only the asset. `types.ts` stays three-free so pages don't bundle three.
+- `standins.ts`: stand-in models built in code (Alpha Planes cards cut from `/projects/alphamass-baked.png`; a detailed CAD-style rack). The UI tags them "Stand-in model".
+- `glb.ts`: loads real exports (Draco/KTX2/meshopt). Decoders are self-hosted in `public/decoders/`; the CSP in `next.config.ts` allows `'wasm-unsafe-eval'`, `worker-src blob:` and `connect-src blob:` for them.
+
+**Swapping in real models:** drop files into `public/models/alpha-planes/` and rebuild. `lib/alpha-planes-models.ts` checks at build time for `rack-heavy.glb` (Revit detail; the button then reads "Revit model") and `rack-alpha-lod0.glb` / `-lod1` / `-lod2`. A missing file keeps its stand-in. In alpha files, name meshes or their parents `Top`, `Side`, `Middle`, `Front` (or `Back`) so the explode view can move them; use alphaMode MASK.
+
+Posters (`/projects/alphaplanes-viewer-poster.webp`, `-compare.webp`) are screenshots of the viewer itself; regenerate them when the real models land.
+
+---
+
 ### Case study data layer (`lib/case-studies.ts`)
 
 `getCaseStudy(slug)` and `getAllSlugs()` are the only exports used by the route. To add a new case study, add an entry to the `caseStudies` array — the route picks it up automatically via `generateStaticParams`.
@@ -111,5 +126,5 @@ The `CaseStudy` type has these sections: `stats`, `problem`, `technique`, `proce
 ## Planned work
 
 - **Phase 3:** Public GitHub repo `blender-pipeline-tools` (Blender Python addons)
-- **Phase 4:** Replace `environment.tsx` placeholder with a Three.js Draco-compressed GLB viewer (WASD, perf HUD, LOD toggle)
+- **Phase 4:** Done as the Alpha Planes 3D viewer (see above), on the case study and Technical Breakdowns. Outstanding: real GLB exports to replace the stand-ins, then regenerate the posters.
 - **Phase 5:** Vercel deployment
