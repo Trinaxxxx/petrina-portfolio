@@ -1,6 +1,7 @@
 import { getCaseStudy, getAllSlugs } from "@/lib/case-studies";
 import { notFound } from "next/navigation";
 import CaseStudyPage from "@/components/CaseStudyPage";
+import { getAlphaPlanesModelUrls } from "@/lib/alpha-planes-models";
 import PolyMindPage from "@/components/PolyMindPage";
 import { polymind } from "@/lib/polymind";
 import type { Metadata } from "next";
@@ -42,5 +43,5 @@ export default async function Page({
   if (slug === POLYMIND_SLUG) return <PolyMindPage />;
   const study = getCaseStudy(slug);
   if (!study) notFound();
-  return <CaseStudyPage study={study} />;
+  return <CaseStudyPage study={study} viewerModels={study.glance ? getAlphaPlanesModelUrls() : undefined} />;
 }

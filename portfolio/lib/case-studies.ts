@@ -15,6 +15,8 @@ export type TableRow = [string, string, string, string]
 
 export type PolycountItem = { src: string; alt: string; caption: string }
 
+export type GlancePoint = { label: string; body: string }
+
 export type CaseStudy = {
   slug: string
   title: string
@@ -28,6 +30,8 @@ export type CaseStudy = {
     | { label: string; value: number; suffix: string; from?: number; direction?: "up" | "down" }
     | { label: string; prefix?: string; staticDisplay: string }
   )[]
+  /** Optional executive summary with the 3D viewer, shown before the Challenge. */
+  glance?: { heading: string; points: GlancePoint[]; prompt: string; poster: string; posterAlt: string }
   problem: { heading: string; body: string; images: Asset[] }
   technique: { heading: string; body: string; images: Asset[] }
   process: { heading: string; steps: ProcessStep[] }
@@ -57,6 +61,27 @@ const caseStudies: CaseStudy[] = [
       { label: "Frame Rate", prefix: "37 → ", staticDisplay: "72 FPS" },
       { label: "Instances Rendered", staticDisplay: "1,000+" },
     ],
+
+    glance: {
+      heading: "From 37 FPS to a locked 72 in standalone VR",
+      points: [
+        {
+          label: "Problem",
+          body: "Revit racking pushed the Quest 3 GPU to 99% load and the frame rate down to 37 FPS. At that rate VR causes motion sickness, which ends a client demo.",
+        },
+        {
+          label: "Solution",
+          body: "Alpha Planes bakes each rack into four alpha-mapped planes: Top, Side, Middle and Front. The rack keeps its look, while each unit at distance drops from 1,846 to 64 triangles.",
+        },
+        {
+          label: "Result",
+          body: "A locked 72 FPS across 1,000+ racks, with GPU load down to about 55%. The same assets render photorealistically in Enscape.",
+        },
+      ],
+      prompt: "Try it: compare the two models, explode the four planes, then scale up to 1,000 units.",
+      poster: "/projects/alphaplanes-viewer-poster.webp",
+      posterAlt: "Alpha Planes rack in the 3D viewer, four alpha-mapped planes",
+    },
 
     problem: {
       heading: "The Problem",

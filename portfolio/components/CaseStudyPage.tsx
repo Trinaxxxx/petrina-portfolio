@@ -8,6 +8,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import FadeContent from "@/components/FadeContent";
 import CountUp from "@/components/CountUp";
 import type { CaseStudy } from "@/lib/case-studies";
+import AlphaPlanesViewer from "@/components/alpha-viewer/AlphaPlanesViewer";
+import type { AlphaPlanesModelUrls } from "@/components/alpha-viewer/types";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -176,7 +178,14 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 // ─── Main component ────────────────────────────────────────────────────────────
 
-export default function CaseStudyPage({ study }: { study: CaseStudy }) {
+export default function CaseStudyPage({
+  study,
+  viewerModels,
+}: {
+  study: CaseStudy;
+  /** Alpha Planes GLB exports found at build time; stand-ins fill any gaps. */
+  viewerModels?: AlphaPlanesModelUrls;
+}) {
   const heroContentRef = useRef<HTMLDivElement>(null);
   const processRef = useRef<HTMLDivElement>(null);
 
@@ -215,6 +224,7 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
         .cs-stat-item { flex: 1; padding: 2.5rem 2rem; border-right: 0.5px solid var(--pk-border); }
         .cs-stat-item:last-child { border-right: none; }
         .cs-problem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: start; }
+        .cs-glance-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--pk-border); border: 0.5px solid var(--pk-border); }
         .cs-instance-grid { display: grid; grid-template-columns: 1fr; gap: 1px; background: var(--pk-border); }
         .cs-process-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--pk-border); }
         .cs-breakdown-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--pk-border); margin-bottom: 1px; }
@@ -228,6 +238,8 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
           .cs-stat-grid { flex-wrap: wrap; }
           .cs-stat-item { flex: 1 1 50%; border-right: none; border-bottom: 0.5px solid var(--pk-border); }
           .cs-problem-grid { grid-template-columns: 1fr; gap: 2.5rem; }
+          .cs-glance-grid { grid-template-columns: 1fr; }
+          .cs-glance { padding: 4rem 1.5rem !important; }
           .cs-instance-grid { grid-template-columns: 1fr 1fr; }
           .cs-process-grid { grid-template-columns: 1fr; }
           .cs-breakdown-2col { grid-template-columns: 1fr; }
@@ -467,6 +479,7 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
           Jump to
         </span>
         {[
+          ...(study.glance ? [["overview", "At a glance"]] : []),
           ["challenge", "Challenge"],
           ["technique", "Technique"],
           ["workflow", "Workflow"],
@@ -494,6 +507,71 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
           </a>
         ))}
       </div>
+
+      {/* ── At a glance: problem, solution, result + 3D viewer ────────────────── */}
+      {study.glance && viewerModels && (
+        <section id="overview" className="cs-glance" style={{ padding: "5rem 3rem", maxWidth: "1200px", margin: "0 auto" }}>
+          <FadeContent duration={800}>
+            <SectionLabel>At a glance</SectionLabel>
+            <h2
+              style={{
+                fontSize: "clamp(1.6rem, 3vw, 2.4rem)",
+                fontWeight: 300,
+                letterSpacing: "-0.02em",
+                marginBottom: "2rem",
+                lineHeight: 1.15,
+                maxWidth: "760px",
+              }}
+            >
+              {study.glance.heading}
+            </h2>
+            <div className="cs-glance-grid" style={{ marginBottom: "2.5rem" }}>
+              {study.glance.points.map((pt, i) => (
+                <div key={pt.label} style={{ background: "var(--pk-bg)", padding: "1.5rem 1.6rem" }}>
+                  <div
+                    style={{
+                      fontFamily: "var(--pk-mono)",
+                      fontSize: "10px",
+                      letterSpacing: "0.14em",
+                      textTransform: "uppercase",
+                      color: "var(--pk-accent)",
+                      marginBottom: "0.75rem",
+                    }}
+                  >
+                    {String(i + 1).padStart(2, "0")} · {pt.label}
+                  </div>
+                  <p style={{ color: "var(--pk-text)", fontSize: "15px", lineHeight: 1.7, margin: 0 }}>{pt.body}</p>
+                </div>
+              ))}
+            </div>
+          </FadeContent>
+
+          <p style={{ fontFamily: "var(--pk-mono)", fontSize: "12px", color: "var(--pk-muted)", letterSpacing: "0.02em", marginBottom: "1rem" }}>
+            {study.glance.prompt}
+          </p>
+          <AlphaPlanesViewer
+            mode="full"
+            models={viewerModels}
+            poster={study.glance.poster}
+            posterAlt={study.glance.posterAlt}
+            aspect="16/9"
+          />
+          <a
+            href="#challenge"
+            style={{
+              display: "inline-block",
+              marginTop: "1.5rem",
+              fontFamily: "var(--pk-mono)",
+              fontSize: "12px",
+              color: "var(--pk-copper)",
+              textDecoration: "none",
+              letterSpacing: "0.06em",
+            }}
+          >
+            See the full breakdown ↓
+          </a>
+        </section>
+      )}
 
       {/* ── Problem ───────────────────────────────────────────────────────────── */}
       <section id="challenge" style={{ padding: "6rem 3rem", maxWidth: "1200px", margin: "0 auto" }}>

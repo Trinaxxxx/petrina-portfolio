@@ -4,15 +4,22 @@ const isDev = process.env.NODE_ENV === "development";
 
 // CSP: self-hosted everything except the YouTube/LinkedIn embeds.
 // Next.js inline runtime needs 'unsafe-inline'; dev HMR additionally needs 'unsafe-eval'.
+// The Alpha Planes 3D viewer decodes Draco/KTX2/meshopt GLBs with WebAssembly
+// ('wasm-unsafe-eval', which allows compiling WASM but not JS eval) in blob: workers,
+// and reads textures embedded in a GLB through blob: URLs.
+// The decoders themselves are self-hosted under /decoders/.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
+  "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "media-src 'self' https://*.public.blob.vercel-storage.com",
   "frame-src https://www.youtube.com https://www.linkedin.com",
-  "connect-src 'self'",
+  // blob: lets GLTFLoader fetch textures embedded in a GLB (it hands them to
+  // createImageBitmap through blob: URLs).
+  "connect-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

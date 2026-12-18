@@ -5,6 +5,25 @@ import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { breakdowns, type Breakdown, type MediaItem } from "@/lib/breakdowns";
 import Lightbox from "@/components/Lightbox";
+import AlphaPlanesViewer from "@/components/alpha-viewer/AlphaPlanesViewer";
+import type { AlphaPlanesModelUrls } from "@/components/alpha-viewer/types";
+
+type ViewerModels = AlphaPlanesModelUrls | undefined;
+
+function CompareViewer({ b, models, aspect, height }: { b: Breakdown; models: ViewerModels; aspect?: string; height?: string }) {
+  if (!b.viewer || !models) return null;
+  return (
+    <AlphaPlanesViewer
+      mode="compare"
+      models={models}
+      poster={b.viewer.poster}
+      posterAlt={b.viewer.posterAlt}
+      fullViewerHref={b.viewer.fullViewerHref}
+      aspect={aspect}
+      height={height}
+    />
+  );
+}
 
 function MediaCard({ item, wide }: { item: MediaItem; wide?: boolean }) {
   const [failed, setFailed] = useState(false);
@@ -121,7 +140,7 @@ function shortTitle(title: string): string {
 }
 
 /* ── Mobile card ─────────────────────────────────────────── */
-function MobileCard({ b, cardRef }: { b: Breakdown; cardRef: (el: HTMLDivElement | null) => void }) {
+function MobileCard({ b, models, cardRef }: { b: Breakdown; models: ViewerModels; cardRef: (el: HTMLDivElement | null) => void }) {
   const heroItem = heroOf(b);
   const isGif = heroItem?.src?.endsWith(".gif");
 
@@ -136,7 +155,10 @@ function MobileCard({ b, cardRef }: { b: Breakdown; cardRef: (el: HTMLDivElement
         background: "var(--pk-bg)",
       }}
     >
-      {/* Hero image — full bleed */}
+      {/* Hero: the 3D comparison where there is one (opens full screen), else the lead image */}
+      {b.viewer && models ? (
+        <CompareViewer b={b} models={models} height="220px" />
+      ) : (
       <div style={{ position: "relative", width: "100%", height: "220px", background: "var(--pk-bg3)", overflow: "hidden" }}>
         {heroItem?.src && !isGif && (
           <Image src={heroItem.src} alt={heroItem.alt} fill sizes="100vw" style={{ objectFit: "cover" }} />
@@ -146,6 +168,7 @@ function MobileCard({ b, cardRef }: { b: Breakdown; cardRef: (el: HTMLDivElement
           <img src={heroItem.src} alt={heroItem.alt} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         )}
       </div>
+      )}
 
       <div style={{ padding: "1.25rem 1.5rem 2rem" }}>
         <h2 style={{ fontSize: "clamp(1.2rem, 5vw, 1.5rem)", fontWeight: 400, letterSpacing: "-0.01em", marginBottom: "0.3rem", color: "var(--pk-text)", lineHeight: 1.25 }}>
@@ -183,7 +206,7 @@ function MobileCard({ b, cardRef }: { b: Breakdown; cardRef: (el: HTMLDivElement
 }
 
 /* ── Tablet card ─────────────────────────────────────────── */
-function TabletCard({ b }: { b: Breakdown }) {
+function TabletCard({ b, models }: { b: Breakdown; models: ViewerModels }) {
   const [hovered, setHovered] = useState(false);
   return (
     <div
@@ -191,6 +214,7 @@ function TabletCard({ b }: { b: Breakdown }) {
       onMouseLeave={() => setHovered(false)}
       style={{ background: hovered ? "var(--pk-bg2)" : "var(--pk-bg)", transition: "background 0.2s", display: "flex", flexDirection: "column" }}
     >
+      <CompareViewer b={b} models={models} aspect="16/10" />
       <MediaGrid media={b.media} />
       <div style={{ padding: "1.75rem", display: "flex", flexDirection: "column", flex: 1 }}>
         <TagList tags={b.tags} />
@@ -207,7 +231,7 @@ function TabletCard({ b }: { b: Breakdown }) {
 /* ── Desktop section — constrained intro, then the media grid full-width so the
    artwork leads, then stats + CTA as a footer. No master-detail: with a short
    list, showing every breakdown in full reads more complete than a picker. ── */
-function DesktopRow({ b }: { b: Breakdown }) {
+function DesktopRow({ b, models }: { b: Breakdown; models: ViewerModels }) {
   return (
     <div>
       <div style={{ maxWidth: "760px", marginBottom: "2rem" }}>
@@ -220,6 +244,11 @@ function DesktopRow({ b }: { b: Breakdown }) {
           <p key={i} style={{ fontSize: "15px", color: "var(--pk-muted)", lineHeight: 1.85, marginBottom: i === b.summary.length - 1 ? 0 : "1rem" }}>{para}</p>
         ))}
       </div>
+      {b.viewer && models && (
+        <div style={{ marginBottom: "1px" }}>
+          <CompareViewer b={b} models={models} aspect="21/9" />
+        </div>
+      )}
       <MediaGrid media={b.media} />
       <div style={{ maxWidth: "760px", marginTop: "2rem" }}>
         <StatRow stats={b.stats} />
@@ -230,7 +259,7 @@ function DesktopRow({ b }: { b: Breakdown }) {
 }
 
 /* ── Main component ──────────────────────────────────────── */
-export default function TechnicalBreakdowns() {
+export default function TechnicalBreakdowns({ viewerModels }: { viewerModels?: AlphaPlanesModelUrls }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [showHint, setShowHint] = useState(false);
   const scrollStripRef = useRef<HTMLDivElement>(null);
@@ -370,6 +399,7 @@ export default function TechnicalBreakdowns() {
             <MobileCard
               key={b.slug}
               b={b}
+              models={viewerModels}
               cardRef={(el) => { cardRefs.current[i] = el; }}
             />
           ))}
@@ -381,7 +411,7 @@ export default function TechnicalBreakdowns() {
         className="tb-tablet"
         style={{ gridTemplateColumns: "1fr 1fr", gap: "1px", background: "var(--pk-border)", border: "0.5px solid var(--pk-border)", margin: "0 clamp(1.25rem, 5vw, 3rem)", maxWidth: "1200px" }}
       >
-        {breakdowns.map((b) => <TabletCard key={b.slug} b={b} />)}
+        {breakdowns.map((b) => <TabletCard key={b.slug} b={b} models={viewerModels} />)}
       </div>
 
       {/* ── Desktop layout — stacked full-width breakdowns ── */}
@@ -398,7 +428,7 @@ export default function TechnicalBreakdowns() {
                 paddingTop: i > 0 ? "clamp(3rem, 6vw, 5rem)" : undefined,
               }}
             >
-              <DesktopRow b={b} />
+              <DesktopRow b={b} models={viewerModels} />
             </div>
           ))}
         </div>
