@@ -41,7 +41,6 @@ const R = {
   square: { x0: 705, x1: 1020, y0: 386, y1: 698 }, // top tray
   tall: { x0: 5, x1: 135, y0: 12, y1: 361 }, // middle divider
   bin: { x0: 544, x1: 668, y0: 9, y1: 185 }, // shelf tray
-  dark: { x0: 30, x1: 110, y0: 60, y1: 300 }, // solid dark metal, for real posts
 } satisfies Record<string, Rect>;
 
 function remapUv(geometry: THREE.BufferGeometry, r: Rect): void {
@@ -101,21 +100,13 @@ export function buildAlphaStandIn(atlas: THREE.Texture, lod: Lod): UnitModel {
   ];
 
   if (lod <= 1) {
-    // Back face, and a tray card at each shelf so oblique views read as shelving.
+    // Back face, so the unit reads from behind.
     parts.push(card(W, H, R.ladder, DIRS.back, at(0, H / 2, -D / 2, Math.PI)));
-    for (const y of SHELVES) parts.push(card(W * 0.96, D * 0.96, R.bin, ZERO, at(0, y, 0, 0, -Math.PI / 2)));
   }
 
   if (lod === 0) {
-    // Real corner posts up close, where a flat card would show its edge.
-    const s = 0.045;
-    for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-      const post = new THREE.BoxGeometry(s, H, s);
-      remapUv(post, R.dark);
-      post.translate(x * (W / 2 - s / 2), H / 2, z * (D / 2 - s / 2));
-      setExplodeDir(post, ZERO);
-      parts.push(post);
-    }
+    // A tray card at each shelf, so oblique views up close read as shelving.
+    for (const y of SHELVES) parts.push(card(W * 0.96, D * 0.96, R.bin, ZERO, at(0, y, 0, 0, -Math.PI / 2)));
   }
 
   const geometry = mergeGeometries(parts)!;

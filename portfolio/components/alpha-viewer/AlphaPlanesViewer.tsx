@@ -397,7 +397,7 @@ export default function AlphaPlanesViewer({
                     type="button"
                     aria-pressed={state.variant === "alpha" && state.lod === l}
                     disabled={state.variant !== "alpha"}
-                    title={["Near: cards plus real corner posts", "Mid: cards with shelf trays", "Far: the 4-plane card set"][l]}
+                    title={["Near: full card set with shelf trays", "Mid: outer cards and back face", "Far: the 4-plane card set"][l]}
                     onClick={() => update({ lod: l })}
                   >
                     LOD{l}
