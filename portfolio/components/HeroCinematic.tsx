@@ -25,6 +25,11 @@ const SHOW_BENTO = false;
    offset so its top meets the nav's bottom edge, hard rule, PC and mobile. */
 const NAV_H = 60;
 
+/* How far below its resting place the headline group starts (Act 1 lifts it
+   up). Capped at 9rem: an uncapped 14vh pushed "rendered in real time." off
+   the bottom of 1440p and 4K monitors, where 14vh outgrows the bottom padding. */
+const HERO_TEXT_DROP = "min(14vh, 9rem)";
+
 /* Hero clip. It autoplays straight from the server HTML, so the browser starts
    the download while the page is still parsing, not after hydration. The file
    is picked by screen width with <source media>: wide screens get the 1600×900
@@ -176,7 +181,10 @@ export default function HeroCinematic() {
       // `autoAlpha`, so they never set visibility:hidden and stay in the
       // accessibility tree even before the scrub reveals them. Only the
       // decorative, aria-hidden video wrap keeps autoAlpha.
-      gsap.set(textGroup, { y: "14vh" });
+      // Start from the offset the server HTML already painted (HERO_TEXT_DROP),
+      // read back in px, so the headline can't jump at hydration even where
+      // vh and innerHeight disagree (mobile browser bars).
+      gsap.set(textGroup, { y: new DOMMatrixReadOnly(getComputedStyle(textGroup).transform).m42 });
       gsap.set(subheadRef.current, { opacity: 0, y: 28, filter: "blur(8px)" });
       // Bento waits below the fold, blurred; VR stage hidden + slightly scaled.
       if (bentoEl) {
@@ -492,8 +500,8 @@ export default function HeroCinematic() {
           }}
         >
           {/* Server HTML starts at the timeline's initial offset (GSAP sets the
-              same y: 14vh), so the headline doesn't jump down after hydration. */}
-          <div ref={textGroupRef} style={{ transform: "translateY(14vh)" }}>
+              same offset, read back from this style), so the headline doesn't jump down after hydration. */}
+          <div ref={textGroupRef} style={{ transform: `translateY(${HERO_TEXT_DROP})` }}>
             <p ref={eyebrowRef} style={{ fontFamily: "var(--pk-mono)", fontSize: "12px", color: "var(--pk-accent)", letterSpacing: "0.1em", marginBottom: "1.25rem", textShadow: "0 1px 6px rgba(16,20,30,0.92), 0 1px 2px rgba(16,20,30,0.9)" }}>
               Petrina Kinzel · Architectural Visualiser, Real-Time &amp; VR
             </p>

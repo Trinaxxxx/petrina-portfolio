@@ -41,8 +41,10 @@ export default function About() {
         // Fill the viewport and centre the group, so landing on About shows only
         // About, nothing bleeds in above or below. Inline (not globals) so it is
         // specificity-safe and hot-reloads reliably. 60px = fixed nav height.
+        // No scrollMarginTop here: <html> already has scroll-padding-top: 60px
+        // (globals.css), and the two add up, so About landed 120px down with a
+        // band of the hero video showing between the nav and the section.
         minHeight: "calc(100svh - 60px)",
-        scrollMarginTop: "60px",
         display: "flex",
         flexDirection: "column",
         justifyContent: "center",
