@@ -99,6 +99,23 @@ const bento = [
    "Collaborative design review". */
 const labels = ["Real-time environment production", "VR and web experiences", "AI-assisted pipeline development"];
 
+/* Credit for the VR clip. The footage is from Autodesk's customer story on TMX:
+   Petrina is the person at the desk and in the headset, and the VR world is
+   hers (Revit model optimised in Blender, textured, lit, baked and shipped to
+   the VR platform). Without this line nothing on screen says so. Primary link
+   is Autodesk's story; the film on YouTube sits beside it as the always-visible
+   backup (a page can't detect that another site's link has died). */
+const CREDIT = {
+  eyebrow: "Featured in Autodesk's customer story",
+  line: "That's me in the headset. I took this world from Revit to VR.",
+  name: "Petrina Kinzel",
+  role: "Lead 3D Technical Specialist, TMX",
+  links: [
+    { label: "Read the story", href: "https://www.autodesk.com/customer-stories/tmx-transforms-journey-with-xr-story" },
+    { label: "Watch the film", href: "https://youtu.be/rapBzzKKD4k" },
+  ],
+};
+
 /* Skill chips beside the VR footage, the concrete competencies behind the pillars. */
 const skillChips = ["3D Environment Visualisation", "Real-Time Production", "VR + Web Experiences", "Collaborative Design Review", "AI-Assisted Pipelines"];
 
@@ -114,6 +131,7 @@ export default function HeroCinematic() {
   const subheadRef = useRef<HTMLParagraphElement>(null);
   const bentoRef = useRef<HTMLDivElement>(null);
   const labelsWrapRef = useRef<HTMLDivElement>(null);
+  const creditRef = useRef<HTMLDivElement>(null);
 
   // Hero background clip, autoplays from the server HTML (see heroVideoHtml).
   const heroClipRef = useRef<HTMLDivElement>(null);
@@ -168,6 +186,7 @@ export default function HeroCinematic() {
     const bentoEl = bentoRef.current; // null while SHOW_BENTO is false
     const cells = bentoEl ? (Array.from(bentoEl.children) as HTMLElement[]) : [];
     const labelEls = Array.from(labelsWrapRef.current!.children) as HTMLElement[];
+    const creditEl = creditRef.current!;
 
     const ctx = gsap.context(() => {
       // ── Initial states ─────────────────────────────────────────────────────
@@ -185,12 +204,15 @@ export default function HeroCinematic() {
       }
       gsap.set(vrVidWrap, { autoAlpha: 0, scale: 1.08 });
       gsap.set(labelEls, { opacity: 0, y: 36, filter: "blur(8px)" });
+      // Credit card: opacity only (never visibility), so its links stay in the
+      // accessibility tree and tab order before it fades in.
+      gsap.set(creditEl, { opacity: 0, y: -16, filter: "blur(6px)" });
 
       // Promote the layers that animate transform/opacity/filter under the
       // scrub (notably the blurred bento) onto their own compositor layers for
       // the duration of the pin. Cleared at the end of the timeline so we don't
       // leave a dozen promoted layers sitting in memory once the hero is passed.
-      const animated = [textGroup, heroVidWrap, ...(bentoEl ? [bentoEl] : []), ...cells, vrVidWrap, ...labelEls, ...lines];
+      const animated = [textGroup, heroVidWrap, ...(bentoEl ? [bentoEl] : []), ...cells, vrVidWrap, ...labelEls, creditEl, ...lines];
       gsap.set(animated, { willChange: "transform, opacity, filter" });
 
       const HOLD = 0.5; // dwell so each beat sits placed before the next begins
@@ -281,6 +303,10 @@ export default function HeroCinematic() {
       // back and forth across this point won't restart it.
       tl.call(startVr, undefined, "vrReveal");
       tl.to(vrVidWrap, { autoAlpha: 1, scale: 1, duration: 1.4, ease: "power2.inOut" }, "<");
+      // The credit settles in as the footage lands and then stays up through
+      // every pillar and the final beat, so whenever a visitor pauses on the
+      // clip, it's clear who is in it and whose world it is.
+      tl.to(creditEl, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1, ease: "power2.out" }, "<0.6");
       tl.to({}, { duration: HOLD });
 
       // ── Act 5, the pillars, hero-scale, reveal → hold → lift away. ──────────
@@ -403,8 +429,11 @@ export default function HeroCinematic() {
               keys={VR_KEYS}
               hintText="Scroll through the walkthrough"
               ariaLabel="VR walkthrough of a TMX automated logistics facility, from Revit data to a lit, walkable real-time environment, a flip book of its key moments"
-              style={{ marginBottom: "3.5rem" }}
+              style={{ marginBottom: "1.5rem" }}
             />
+            <div style={{ marginBottom: "3.5rem" }}>
+              <CreditCard />
+            </div>
 
             <SectionLabel index={SHOW_BENTO ? "03" : "02"} title="Capabilities" />
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
@@ -497,6 +526,18 @@ export default function HeroCinematic() {
           </div>
         )}
 
+        {/* Credit card for the VR clip, top-right under the nav: the one corner
+            that stays clear across the whole film (Autodesk lock-up is
+            bottom-right, pillars bottom-left, the VR perf HUD top-centre).
+            Fades in with the footage and stays up. zIndex 5. */}
+        <div className="vr-credit-wrap" style={{ position: "absolute", top: NAV_H, left: 0, right: 0, zIndex: 5, pointerEvents: "none", padding: "clamp(1rem, 3vh, 1.75rem) clamp(2rem, 5vw, 3rem) 0" }}>
+          <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", justifyContent: "flex-end" }}>
+            <div ref={creditRef} style={{ opacity: 0, pointerEvents: "auto" }}>
+              <CreditCard />
+            </div>
+          </div>
+        </div>
+
         {/* Pillar labels, hero-scale headlines pinned to the SAME bottom-left
             spot as the hero headline (same family, size, left alignment and
             1200px gutter), travelling over the VR footage. zIndex 4. */}
@@ -530,6 +571,44 @@ export default function HeroCinematic() {
 
       <SharedStyles />
     </section>
+  );
+}
+
+/* The "that's me" credit: hook line first (the intrigue), then the name and
+   title, then the proof links. Frosted ink panel so it reads over any frame. */
+function CreditCard() {
+  return (
+    <aside
+      aria-label="Credit: Autodesk customer story"
+      className="vr-credit"
+      style={{
+        maxWidth: "360px",
+        padding: "1rem 1.15rem 0.95rem",
+        background: "rgba(16,20,30,0.62)",
+        backdropFilter: "blur(12px)",
+        WebkitBackdropFilter: "blur(12px)",
+        border: "1px solid var(--pk-border-accent)",
+        borderRadius: "4px",
+      }}
+    >
+      <p style={{ fontFamily: "var(--pk-mono)", fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.12em", color: "var(--pk-accent)", margin: "0 0 0.6rem" }}>
+        {CREDIT.eyebrow}
+      </p>
+      <p style={{ fontSize: "clamp(15px, 1.3vw, 17px)", lineHeight: 1.45, color: "var(--pk-heading)", margin: "0 0 0.7rem", textWrap: "pretty" } as React.CSSProperties}>
+        {CREDIT.line}
+      </p>
+      <p style={{ fontSize: "13px", lineHeight: 1.5, color: "var(--pk-muted)", margin: "0 0 0.8rem" }}>
+        <span style={{ color: "var(--pk-text)" }}>{CREDIT.name}</span> · {CREDIT.role}
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem 1.1rem", paddingTop: "0.7rem", borderTop: "1px solid var(--pk-border)" }}>
+        {CREDIT.links.map((l) => (
+          <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="vr-credit-link">
+            {l.label} <span aria-hidden="true">↗</span>
+            <span className="vr-credit-sr"> (opens in a new tab)</span>
+          </a>
+        ))}
+      </div>
+    </aside>
   );
 }
 
@@ -591,6 +670,25 @@ function SharedStyles() {
       }
       @media (prefers-reduced-motion: reduce) {
         .sc-cell, .cine-sub, .cine-bento { opacity: 1 !important; }
+      }
+      .vr-credit-link {
+        font-family: var(--pk-mono);
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        color: var(--pk-copper);
+        text-decoration: underline;
+        text-decoration-color: var(--pk-border-accent);
+        text-underline-offset: 4px;
+        transition: text-decoration-color 200ms ease;
+      }
+      .vr-credit-link:hover, .vr-credit-link:focus-visible { text-decoration-color: var(--pk-copper); }
+      .vr-credit-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+      .vr-credit-link:focus-visible { outline: 1px solid var(--pk-copper); outline-offset: 3px; }
+      @media (max-width: 767px) {
+        /* Phone: the card spans the gutter, tighter, so it stays clear of the
+           pillar headlines that sit low in the frame. */
+        .vr-credit-wrap { padding: 0.75rem 1.25rem 0 !important; }
+        .vr-credit { max-width: none !important; padding: 0.8rem 0.95rem 0.75rem !important; }
       }
       /* Pillar headlines rendered through <ScrollReveal>. Match the hero
          headline treatment exactly, same family/scale/weight/letter-spacing,
