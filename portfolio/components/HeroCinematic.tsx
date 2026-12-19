@@ -185,21 +185,25 @@ export default function HeroCinematic() {
       // read back in px, so the headline can't jump at hydration even where
       // vh and innerHeight disagree (mobile browser bars).
       gsap.set(textGroup, { y: new DOMMatrixReadOnly(getComputedStyle(textGroup).transform).m42 });
-      gsap.set(subheadRef.current, { opacity: 0, y: 28, filter: "blur(8px)" });
-      // Bento waits below the fold, blurred; VR stage hidden + slightly scaled.
+      gsap.set(subheadRef.current, { opacity: 0, y: 28 });
+      // Bento waits below the fold; VR stage hidden + slightly scaled.
       if (bentoEl) {
-        gsap.set(bentoEl, { opacity: 0, yPercent: 60, filter: "blur(10px)" });
-        gsap.set(cells, { opacity: 0, y: 48, filter: "blur(8px)" });
+        gsap.set(bentoEl, { opacity: 0, yPercent: 60 });
+        gsap.set(cells, { opacity: 0, y: 48 });
       }
       gsap.set(vrVidWrap, { autoAlpha: 0, scale: 1.08 });
-      gsap.set(labelEls, { opacity: 0, y: 36, filter: "blur(8px)" });
+      gsap.set(labelEls, { opacity: 0, y: 36 });
 
-      // Promote the layers that animate transform/opacity/filter under the
-      // scrub (notably the blurred bento) onto their own compositor layers for
+      // Plain fades only, no filter: blur(). Blurring hero-scale text has to be
+      // re-rasterised every frame of the scrub, which was the biggest avoidable
+      // drawing cost on large monitors and older iPads. Opacity + transform stay
+      // on the compositor.
+      // Promote the layers that animate transform/opacity under the
+      // scrub onto their own compositor layers for
       // the duration of the pin. Cleared at the end of the timeline so we don't
       // leave a dozen promoted layers sitting in memory once the hero is passed.
       const animated = [textGroup, heroVidWrap, ...(bentoEl ? [bentoEl] : []), ...cells, vrVidWrap, ...labelEls, ...lines];
-      gsap.set(animated, { willChange: "transform, opacity, filter" });
+      gsap.set(animated, { willChange: "transform, opacity" });
 
       const HOLD = 0.5; // dwell so each beat sits placed before the next begins
       // The pillar captions (Act 5) travel over the VR footage one at a time.
@@ -267,21 +271,21 @@ export default function HeroCinematic() {
 
       // ── Act 1, subhead reveals, the text group lifts to position. ──────────
       tl.to(textGroup, { y: 0, duration: 1.3, ease: "power2.inOut" });
-      tl.to(subheadRef.current, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<0.3");
+      tl.to(subheadRef.current, { opacity: 1, y: 0, duration: 1 }, "<0.3");
       tl.to({}, { duration: HOLD });
 
       // ── Act 2, each line lifts up and dissolves; the hero video fades out
       //    with them, so the bento arrives on the clean ink-black stage. ───────
       tl.to(textGroup, { y: "-=120", duration: 1.6, ease: "power1.in" }, ">");
-      tl.to(lines, { opacity: 0, y: "-=36", filter: "blur(8px)", duration: 0.9, stagger: 0.45, ease: "power2.in" }, "<");
+      tl.to(lines, { opacity: 0, y: "-=36", duration: 0.9, stagger: 0.45, ease: "power2.in" }, "<");
       tl.to(heroVidWrap, { autoAlpha: 0, duration: 1.3, ease: "power2.inOut" }, "<0.5");
       tl.to({}, { duration: HOLD });
 
       // ── Act 3, the bento rises onto the clean stage (no video behind) and
       //    floats gently upward as one, uniform, so spacing never collapses. ──
       if (bentoEl) {
-        tl.to(bentoEl, { opacity: 1, yPercent: 0, filter: "blur(0px)", duration: 1.8, ease: "expo.out" }, ">");
-        tl.to(cells, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.3, stagger: 0.1, ease: "power3.out" }, "<0.1");
+        tl.to(bentoEl, { opacity: 1, yPercent: 0, duration: 1.8, ease: "expo.out" }, ">");
+        tl.to(cells, { opacity: 1, y: 0, duration: 1.3, stagger: 0.1, ease: "power3.out" }, "<0.1");
         // One slow, shared upward glide (equal px for every cell), alive, never
         // the broken look of cells drifting into each other.
         tl.to(cells, { y: -26, duration: 5.5, ease: "none" }, "<");
@@ -292,7 +296,6 @@ export default function HeroCinematic() {
         tl.to(cells, {
           y: "-=150",
           opacity: 0,
-          filter: "blur(8px)",
           duration: 1.5,
           ease: "power2.in",
           stagger: { each: 0.14, from: "end" },
@@ -316,11 +319,11 @@ export default function HeroCinematic() {
       // unchanged; only the per-word reveal is new.
       labelEls.forEach((el, i) => {
         tl.call(() => setActive(i), [], ">");
-        tl.to(el, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<");
+        tl.to(el, { opacity: 1, y: 0, duration: 1 }, "<");
         // Mark the start of this pillar's dwell so the snap can rest on it.
         tl.addLabel(`pillar${i}`);
         tl.to({}, { duration: PILLAR_HOLD });
-        tl.to(el, { opacity: 0, y: -36, filter: "blur(8px)", duration: 0.9, ease: "power2.in" }, ">");
+        tl.to(el, { opacity: 0, y: -36, duration: 0.9, ease: "power2.in" }, ">");
       });
 
       // ── Final beat on the footage before the pin releases. ──────────────────
@@ -545,7 +548,7 @@ export default function HeroCinematic() {
                     baseRotation={0}
                     baseOpacity={0}
                     baseOffset={28}
-                    blurStrength={8}
+                    enableBlur={false}
                     stagger={0.08}
                     duration={0.9}
                     containerClassName="pillar-reveal"
