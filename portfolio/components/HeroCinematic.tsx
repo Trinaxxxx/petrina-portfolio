@@ -25,6 +25,11 @@ const SHOW_BENTO = false;
    offset so its top meets the nav's bottom edge, hard rule, PC and mobile. */
 const NAV_H = 60;
 
+/* How far below its resting place the headline group starts (Act 1 lifts it
+   up). Capped at 9rem: an uncapped 14vh pushed "rendered in real time." off
+   the bottom of 1440p and 4K monitors, where 14vh outgrows the bottom padding. */
+const HERO_TEXT_DROP = "min(14vh, 9rem)";
+
 /* Hero clip. It autoplays straight from the server HTML, so the browser starts
    the download while the page is still parsing, not after hydration. The file
    is picked by screen width with <source media>: wide screens get the 1600×900
@@ -176,22 +181,29 @@ export default function HeroCinematic() {
       // `autoAlpha`, so they never set visibility:hidden and stay in the
       // accessibility tree even before the scrub reveals them. Only the
       // decorative, aria-hidden video wrap keeps autoAlpha.
-      gsap.set(textGroup, { y: "14vh" });
-      gsap.set(subheadRef.current, { opacity: 0, y: 28, filter: "blur(8px)" });
-      // Bento waits below the fold, blurred; VR stage hidden + slightly scaled.
+      // Start from the offset the server HTML already painted (HERO_TEXT_DROP),
+      // read back in px, so the headline can't jump at hydration even where
+      // vh and innerHeight disagree (mobile browser bars).
+      gsap.set(textGroup, { y: new DOMMatrixReadOnly(getComputedStyle(textGroup).transform).m42 });
+      gsap.set(subheadRef.current, { opacity: 0, y: 28 });
+      // Bento waits below the fold; VR stage hidden + slightly scaled.
       if (bentoEl) {
-        gsap.set(bentoEl, { opacity: 0, yPercent: 60, filter: "blur(10px)" });
-        gsap.set(cells, { opacity: 0, y: 48, filter: "blur(8px)" });
+        gsap.set(bentoEl, { opacity: 0, yPercent: 60 });
+        gsap.set(cells, { opacity: 0, y: 48 });
       }
       gsap.set(vrVidWrap, { autoAlpha: 0, scale: 1.08 });
-      gsap.set(labelEls, { opacity: 0, y: 36, filter: "blur(8px)" });
+      gsap.set(labelEls, { opacity: 0, y: 36 });
 
-      // Promote the layers that animate transform/opacity/filter under the
-      // scrub (notably the blurred bento) onto their own compositor layers for
+      // Plain fades only, no filter: blur(). Blurring hero-scale text has to be
+      // re-rasterised every frame of the scrub, which was the biggest avoidable
+      // drawing cost on large monitors and older iPads. Opacity + transform stay
+      // on the compositor.
+      // Promote the layers that animate transform/opacity under the
+      // scrub onto their own compositor layers for
       // the duration of the pin. Cleared at the end of the timeline so we don't
       // leave a dozen promoted layers sitting in memory once the hero is passed.
       const animated = [textGroup, heroVidWrap, ...(bentoEl ? [bentoEl] : []), ...cells, vrVidWrap, ...labelEls, ...lines];
-      gsap.set(animated, { willChange: "transform, opacity, filter" });
+      gsap.set(animated, { willChange: "transform, opacity" });
 
       const HOLD = 0.5; // dwell so each beat sits placed before the next begins
       // The pillar captions (Act 5) travel over the VR footage one at a time.
@@ -206,17 +218,23 @@ export default function HeroCinematic() {
       // settles ON a pillar instead of flying past it — that's the reading pause.
       let pillarSnaps: number[] = [];
 
+      // The stage is held by CSS `position: sticky` (see .cine-track /
+      // .cine-stage in SharedStyles), NOT by a GSAP pin. A JS pin swaps the stage
+      // to position:fixed with a px height measured at refresh; on touch devices
+      // ScrollTrigger deliberately skips refresh when the browser toolbar
+      // collapses, so the stage stayed at the old, shorter height and the page
+      // background showed beneath it (iPad/iPhone). Sticky is composited by the
+      // browser, so it never lags or jitters on momentum scroll, and the track
+      // height is in the server HTML, so nothing shifts at hydration.
+      // The scrub runs over exactly the distance sticky holds the stage for.
+      const root = document.documentElement;
       const tl = gsap.timeline({
         defaults: { ease: "power3.out" },
         scrollTrigger: {
           trigger: section,
           start: "top top",
-          // Shorter track when the bento acts are hidden, so the pin releases
-          // without dead scroll where those two acts used to sit.
-          end: SHOW_BENTO ? (isMobile ? "+=560%" : "+=760%") : (isMobile ? "+=300%" : "+=410%"),
-          pin: stage,
+          end: () => `+=${Math.max(1, section.offsetHeight - stage.offsetHeight)}`,
           scrub: isMobile ? 0.6 : 1.1,
-          ...(isMobile ? {} : { anticipatePin: 1 }),
           // When scrolling stops near a pillar, ease to rest exactly on its
           // dwell so the caption holds on screen long enough to read, instead of
           // coming and going inside a single trackpad swipe. Snap only engages
@@ -235,27 +253,39 @@ export default function HeroCinematic() {
             duration: { min: 0.25, max: 0.6 },
             ease: "power2.inOut",
             delay: 0.08,
+            // Snap from where the scroll actually came to rest. With inertia on,
+            // GSAP projects the scroll's velocity forward on top of the momentum
+            // the browser has already applied, so a quick flick near the top
+            // threw the page past the headline straight onto the first pillar.
+            inertia: false,
+            // The site sets `scroll-behavior: smooth` on <html> for anchor links.
+            // GSAP snaps by calling window.scrollTo() every frame, and with smooth
+            // behaviour on, each call starts its own browser smooth-scroll, so the
+            // snap stutters. Switch it off for the length of the snap only.
+            onStart: () => { root.style.scrollBehavior = "auto"; },
+            onInterrupt: () => { root.style.scrollBehavior = ""; },
+            onComplete: () => { root.style.scrollBehavior = ""; },
           },
         },
       });
 
       // ── Act 1, subhead reveals, the text group lifts to position. ──────────
       tl.to(textGroup, { y: 0, duration: 1.3, ease: "power2.inOut" });
-      tl.to(subheadRef.current, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<0.3");
+      tl.to(subheadRef.current, { opacity: 1, y: 0, duration: 1 }, "<0.3");
       tl.to({}, { duration: HOLD });
 
       // ── Act 2, each line lifts up and dissolves; the hero video fades out
       //    with them, so the bento arrives on the clean ink-black stage. ───────
       tl.to(textGroup, { y: "-=120", duration: 1.6, ease: "power1.in" }, ">");
-      tl.to(lines, { opacity: 0, y: "-=36", filter: "blur(8px)", duration: 0.9, stagger: 0.45, ease: "power2.in" }, "<");
+      tl.to(lines, { opacity: 0, y: "-=36", duration: 0.9, stagger: 0.45, ease: "power2.in" }, "<");
       tl.to(heroVidWrap, { autoAlpha: 0, duration: 1.3, ease: "power2.inOut" }, "<0.5");
       tl.to({}, { duration: HOLD });
 
       // ── Act 3, the bento rises onto the clean stage (no video behind) and
       //    floats gently upward as one, uniform, so spacing never collapses. ──
       if (bentoEl) {
-        tl.to(bentoEl, { opacity: 1, yPercent: 0, filter: "blur(0px)", duration: 1.8, ease: "expo.out" }, ">");
-        tl.to(cells, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.3, stagger: 0.1, ease: "power3.out" }, "<0.1");
+        tl.to(bentoEl, { opacity: 1, yPercent: 0, duration: 1.8, ease: "expo.out" }, ">");
+        tl.to(cells, { opacity: 1, y: 0, duration: 1.3, stagger: 0.1, ease: "power3.out" }, "<0.1");
         // One slow, shared upward glide (equal px for every cell), alive, never
         // the broken look of cells drifting into each other.
         tl.to(cells, { y: -26, duration: 5.5, ease: "none" }, "<");
@@ -266,7 +296,6 @@ export default function HeroCinematic() {
         tl.to(cells, {
           y: "-=150",
           opacity: 0,
-          filter: "blur(8px)",
           duration: 1.5,
           ease: "power2.in",
           stagger: { each: 0.14, from: "end" },
@@ -290,11 +319,11 @@ export default function HeroCinematic() {
       // unchanged; only the per-word reveal is new.
       labelEls.forEach((el, i) => {
         tl.call(() => setActive(i), [], ">");
-        tl.to(el, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<");
+        tl.to(el, { opacity: 1, y: 0, duration: 1 }, "<");
         // Mark the start of this pillar's dwell so the snap can rest on it.
         tl.addLabel(`pillar${i}`);
         tl.to({}, { duration: PILLAR_HOLD });
-        tl.to(el, { opacity: 0, y: -36, filter: "blur(8px)", duration: 0.9, ease: "power2.in" }, ">");
+        tl.to(el, { opacity: 0, y: -36, duration: 0.9, ease: "power2.in" }, ">");
       });
 
       // ── Final beat on the footage before the pin releases. ──────────────────
@@ -321,6 +350,7 @@ export default function HeroCinematic() {
     return () => {
       stopHeroRetry();
       ctx.revert();
+      document.documentElement.style.scrollBehavior = "";
     };
     // primeVr/startVr are stable useCallbacks, so this runs once.
   }, [primeVr, startVr]);
@@ -423,12 +453,16 @@ export default function HeroCinematic() {
 
   // ── Full motion: one pinned stage, five acts. ──────────────────────────────
   return (
-    <section id="walkthrough" ref={sectionRef} style={{ position: "relative", background: "var(--pk-bg)" }}>
+    <section id="walkthrough" ref={sectionRef} className={`cine-track${SHOW_BENTO ? " cine-track--bento" : ""}`} style={{ background: "var(--pk-bg)" }}>
       <noscript>
         <style>{`.sc-cell, .cine-sub, .cine-bento { opacity: 1 !important; }`}</style>
       </noscript>
 
-      <div ref={stageRef} style={{ height: "100svh", overflow: "hidden", position: "relative", background: "var(--pk-bg)", display: "flex", flexDirection: "column" }}>
+      {/* Sticky stage, sized to the LARGE viewport (100lvh) so it still fills
+          the screen when the mobile/tablet browser bar collapses on scroll. The
+          text layers below sit in a 100svh box instead, so they never hide under
+          the expanded bar. Heights live in SharedStyles (.cine-stage/.cine-safe). */}
+      <div ref={stageRef} className="cine-stage" style={{ background: "var(--pk-bg)", display: "flex", flexDirection: "column" }}>
         {/* Hard rule (PC + mobile): the video stage begins at the bottom edge of
             the fixed nav, so the clip (and its HUD overlay) is never clipped or
             hidden behind the nav bar. NAV_H must match nav.tsx height (60px). */}
@@ -453,11 +487,11 @@ export default function HeroCinematic() {
 
         {/* Text group, eyebrow + headline + subhead, anchored bottom-left. zIndex 3. */}
         <div
+          className="cine-safe"
           style={{
             position: "relative",
             zIndex: 3,
-            flex: 1,
-            minHeight: 0,
+            flex: "none",
             width: "100%",
             maxWidth: "1200px",
             margin: "0 auto",
@@ -469,8 +503,8 @@ export default function HeroCinematic() {
           }}
         >
           {/* Server HTML starts at the timeline's initial offset (GSAP sets the
-              same y: 14vh), so the headline doesn't jump down after hydration. */}
-          <div ref={textGroupRef} style={{ transform: "translateY(14vh)" }}>
+              same offset, read back from this style), so the headline doesn't jump down after hydration. */}
+          <div ref={textGroupRef} style={{ transform: `translateY(${HERO_TEXT_DROP})` }}>
             <p ref={eyebrowRef} style={{ fontFamily: "var(--pk-mono)", fontSize: "12px", color: "var(--pk-accent)", letterSpacing: "0.1em", marginBottom: "1.25rem", textShadow: "0 1px 6px rgba(16,20,30,0.92), 0 1px 2px rgba(16,20,30,0.9)" }}>
               Petrina Kinzel · Architectural Visualiser, Real-Time &amp; VR
             </p>
@@ -500,7 +534,7 @@ export default function HeroCinematic() {
         {/* Pillar labels, hero-scale headlines pinned to the SAME bottom-left
             spot as the hero headline (same family, size, left alignment and
             1200px gutter), travelling over the VR footage. zIndex 4. */}
-        <div ref={labelsWrapRef} style={{ position: "absolute", inset: 0, zIndex: 4, pointerEvents: "none" }}>
+        <div ref={labelsWrapRef} className="cine-safe" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 4, pointerEvents: "none" }}>
           {labels.map((l, i) => (
             <div key={l} style={{ opacity: 0, position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "7rem clamp(2rem, 5vw, 3rem) clamp(6.5rem, 15vh, 10rem)" }}>
               <div style={{ width: "100%", maxWidth: "1200px", margin: "0 auto" }}>
@@ -514,7 +548,7 @@ export default function HeroCinematic() {
                     baseRotation={0}
                     baseOpacity={0}
                     baseOffset={28}
-                    blurStrength={8}
+                    enableBlur={false}
                     stagger={0.08}
                     duration={0.9}
                     containerClassName="pillar-reveal"
@@ -551,6 +585,25 @@ function SectionLabel({ index, title, note }: { index: string; title: string; no
 function SharedStyles() {
   return (
     <style>{`
+      /* Hero scroll track. The section is the stage height plus the scrub
+         distance (the old pin's +=410% / +=300% on phones); the stage sticks
+         to the top for that distance. vh fallbacks first for older browsers.
+         lvh = viewport with the browser bar collapsed (the largest it gets),
+         svh = with it expanded (the smallest), both fixed, so neither causes
+         re-layout while scrolling the way dvh would. */
+      .cine-track { position: relative; height: calc(100vh + 410vh); height: calc(100lvh + 410vh); }
+      .cine-track--bento { height: calc(100vh + 760vh); height: calc(100lvh + 760vh); }
+      .cine-stage { position: sticky; top: 0; overflow: hidden; height: 100vh; height: 100lvh; }
+      .cine-safe { height: 100vh; height: 100svh; }
+      @media (max-width: 767px) {
+        .cine-track { height: calc(100vh + 300vh); height: calc(100lvh + 300vh); }
+        .cine-track--bento { height: calc(100vh + 560vh); height: calc(100lvh + 560vh); }
+      }
+      /* Before hydration swaps in the reduced-motion layout, don't reserve the
+         long scrub track for visitors who will never get it. */
+      @media (prefers-reduced-motion: reduce) {
+        .cine-track, .cine-track--bento { height: auto; }
+      }
       .sc-bento {
         display: grid;
         grid-template-columns: repeat(4, 1fr);

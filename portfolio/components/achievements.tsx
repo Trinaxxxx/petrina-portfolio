@@ -29,6 +29,9 @@ function MediaPanel({ item }: { item: AchievementItem }) {
         <iframe
           src={item.embedSrc}
           title={item.title}
+          // Off-screen until well down the page: don't let the YouTube player
+          // (~1MB of scripts) compete with the hero video on first load.
+          loading="lazy"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           referrerPolicy="strict-origin-when-cross-origin"
           allowFullScreen
@@ -45,6 +48,7 @@ function MediaPanel({ item }: { item: AchievementItem }) {
           src={item.embedSrc}
           height={item.embedHeight}
           title={item.title}
+          loading="lazy"
           frameBorder={0}
           allowFullScreen
           style={{ width: "100%", border: "none", display: "block" }}
