@@ -206,17 +206,23 @@ export default function HeroCinematic() {
       // settles ON a pillar instead of flying past it — that's the reading pause.
       let pillarSnaps: number[] = [];
 
+      // The stage is held by CSS `position: sticky` (see .cine-track /
+      // .cine-stage in SharedStyles), NOT by a GSAP pin. A JS pin swaps the stage
+      // to position:fixed with a px height measured at refresh; on touch devices
+      // ScrollTrigger deliberately skips refresh when the browser toolbar
+      // collapses, so the stage stayed at the old, shorter height and the page
+      // background showed beneath it (iPad/iPhone). Sticky is composited by the
+      // browser, so it never lags or jitters on momentum scroll, and the track
+      // height is in the server HTML, so nothing shifts at hydration.
+      // The scrub runs over exactly the distance sticky holds the stage for.
+      const root = document.documentElement;
       const tl = gsap.timeline({
         defaults: { ease: "power3.out" },
         scrollTrigger: {
           trigger: section,
           start: "top top",
-          // Shorter track when the bento acts are hidden, so the pin releases
-          // without dead scroll where those two acts used to sit.
-          end: SHOW_BENTO ? (isMobile ? "+=560%" : "+=760%") : (isMobile ? "+=300%" : "+=410%"),
-          pin: stage,
+          end: () => `+=${Math.max(1, section.offsetHeight - stage.offsetHeight)}`,
           scrub: isMobile ? 0.6 : 1.1,
-          ...(isMobile ? {} : { anticipatePin: 1 }),
           // When scrolling stops near a pillar, ease to rest exactly on its
           // dwell so the caption holds on screen long enough to read, instead of
           // coming and going inside a single trackpad swipe. Snap only engages
@@ -235,6 +241,18 @@ export default function HeroCinematic() {
             duration: { min: 0.25, max: 0.6 },
             ease: "power2.inOut",
             delay: 0.08,
+            // Snap from where the scroll actually came to rest. With inertia on,
+            // GSAP projects the scroll's velocity forward on top of the momentum
+            // the browser has already applied, so a quick flick near the top
+            // threw the page past the headline straight onto the first pillar.
+            inertia: false,
+            // The site sets `scroll-behavior: smooth` on <html> for anchor links.
+            // GSAP snaps by calling window.scrollTo() every frame, and with smooth
+            // behaviour on, each call starts its own browser smooth-scroll, so the
+            // snap stutters. Switch it off for the length of the snap only.
+            onStart: () => { root.style.scrollBehavior = "auto"; },
+            onInterrupt: () => { root.style.scrollBehavior = ""; },
+            onComplete: () => { root.style.scrollBehavior = ""; },
           },
         },
       });
@@ -321,6 +339,7 @@ export default function HeroCinematic() {
     return () => {
       stopHeroRetry();
       ctx.revert();
+      document.documentElement.style.scrollBehavior = "";
     };
     // primeVr/startVr are stable useCallbacks, so this runs once.
   }, [primeVr, startVr]);
@@ -423,12 +442,16 @@ export default function HeroCinematic() {
 
   // ── Full motion: one pinned stage, five acts. ──────────────────────────────
   return (
-    <section id="walkthrough" ref={sectionRef} style={{ position: "relative", background: "var(--pk-bg)" }}>
+    <section id="walkthrough" ref={sectionRef} className={`cine-track${SHOW_BENTO ? " cine-track--bento" : ""}`} style={{ background: "var(--pk-bg)" }}>
       <noscript>
         <style>{`.sc-cell, .cine-sub, .cine-bento { opacity: 1 !important; }`}</style>
       </noscript>
 
-      <div ref={stageRef} style={{ height: "100svh", overflow: "hidden", position: "relative", background: "var(--pk-bg)", display: "flex", flexDirection: "column" }}>
+      {/* Sticky stage, sized to the LARGE viewport (100lvh) so it still fills
+          the screen when the mobile/tablet browser bar collapses on scroll. The
+          text layers below sit in a 100svh box instead, so they never hide under
+          the expanded bar. Heights live in SharedStyles (.cine-stage/.cine-safe). */}
+      <div ref={stageRef} className="cine-stage" style={{ background: "var(--pk-bg)", display: "flex", flexDirection: "column" }}>
         {/* Hard rule (PC + mobile): the video stage begins at the bottom edge of
             the fixed nav, so the clip (and its HUD overlay) is never clipped or
             hidden behind the nav bar. NAV_H must match nav.tsx height (60px). */}
@@ -453,11 +476,11 @@ export default function HeroCinematic() {
 
         {/* Text group, eyebrow + headline + subhead, anchored bottom-left. zIndex 3. */}
         <div
+          className="cine-safe"
           style={{
             position: "relative",
             zIndex: 3,
-            flex: 1,
-            minHeight: 0,
+            flex: "none",
             width: "100%",
             maxWidth: "1200px",
             margin: "0 auto",
@@ -500,7 +523,7 @@ export default function HeroCinematic() {
         {/* Pillar labels, hero-scale headlines pinned to the SAME bottom-left
             spot as the hero headline (same family, size, left alignment and
             1200px gutter), travelling over the VR footage. zIndex 4. */}
-        <div ref={labelsWrapRef} style={{ position: "absolute", inset: 0, zIndex: 4, pointerEvents: "none" }}>
+        <div ref={labelsWrapRef} className="cine-safe" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 4, pointerEvents: "none" }}>
           {labels.map((l, i) => (
             <div key={l} style={{ opacity: 0, position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "7rem clamp(2rem, 5vw, 3rem) clamp(6.5rem, 15vh, 10rem)" }}>
               <div style={{ width: "100%", maxWidth: "1200px", margin: "0 auto" }}>
@@ -551,6 +574,25 @@ function SectionLabel({ index, title, note }: { index: string; title: string; no
 function SharedStyles() {
   return (
     <style>{`
+      /* Hero scroll track. The section is the stage height plus the scrub
+         distance (the old pin's +=410% / +=300% on phones); the stage sticks
+         to the top for that distance. vh fallbacks first for older browsers.
+         lvh = viewport with the browser bar collapsed (the largest it gets),
+         svh = with it expanded (the smallest), both fixed, so neither causes
+         re-layout while scrolling the way dvh would. */
+      .cine-track { position: relative; height: calc(100vh + 410vh); height: calc(100lvh + 410vh); }
+      .cine-track--bento { height: calc(100vh + 760vh); height: calc(100lvh + 760vh); }
+      .cine-stage { position: sticky; top: 0; overflow: hidden; height: 100vh; height: 100lvh; }
+      .cine-safe { height: 100vh; height: 100svh; }
+      @media (max-width: 767px) {
+        .cine-track { height: calc(100vh + 300vh); height: calc(100lvh + 300vh); }
+        .cine-track--bento { height: calc(100vh + 560vh); height: calc(100lvh + 560vh); }
+      }
+      /* Before hydration swaps in the reduced-motion layout, don't reserve the
+         long scrub track for visitors who will never get it. */
+      @media (prefers-reduced-motion: reduce) {
+        .cine-track, .cine-track--bento { height: auto; }
+      }
       .sc-bento {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
