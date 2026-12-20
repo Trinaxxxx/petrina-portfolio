@@ -1,8 +1,10 @@
 "use client";
 
+/* Optional `link` adds a "read more" line under the body. */
+type ItemLink = { label: string; href: string };
 type AchievementItem =
-  | { type: "video";  title: string; body: string; loc: string; embedSrc: string }
-  | { type: "social"; title: string; body: string; loc: string; embedSrc: string; embedHeight: number };
+  | { type: "video";  title: string; body: string; loc: string; embedSrc: string; link?: ItemLink }
+  | { type: "social"; title: string; body: string; loc: string; embedSrc: string; embedHeight: number; link?: ItemLink };
 
 const items: AchievementItem[] = [
   {
@@ -13,12 +15,17 @@ const items: AchievementItem[] = [
     embedSrc: "https://www.youtube.com/embed/ymVXZnOQRTw?si=GVvINlBamfRtsbAM",
   },
   {
-    type: "social",
-    title: "Autodesk Workshop XR, Beta Partnership",
-    body: "As part of TMX's beta team, I gave Autodesk feedback on Workshop XR. I showed their team how I prepare 3D building models for VR, and shared what I had learned from working across different VR platforms.",
+    // Autodesk's customer film on TMX (was a LinkedIn post about the Workshop
+    // XR beta). Petrina is at the desk and in the headset; the warehouse is her
+    // build, and the Quest perf HUD in it reads 72 FPS (the Alpha Planes result).
+    // The written story doesn't name her, so the film leads and the story is
+    // the secondary link.
+    type: "video",
+    title: "Autodesk Customer Film, TMX VR Warehouse",
+    body: "Autodesk featured our VR workflow in a customer film, and the warehouse in it is my build. I optimised the Revit model in Blender with my Alpha Planes racking, then textured, lit, baked and shipped it to VR: 37 to a locked 72 FPS on Quest 3. That's me at the desk and in the headset. Our team also beta-tested Autodesk Workshop XR.",
     loc: "Brisbane, AU",
-    embedSrc: "https://www.linkedin.com/embed/feed/update/urn:li:ugcPost:7275977702296182784?compact=1",
-    embedHeight: 399,
+    embedSrc: "https://www.youtube.com/embed/rapBzzKKD4k",
+    link: { label: "Read Autodesk's customer story", href: "https://www.autodesk.com/customer-stories/tmx-transforms-journey-with-xr-story" },
   },
 ];
 
@@ -130,6 +137,12 @@ export default function Achievements() {
               <div style={{ fontSize: "var(--text-body)", color: "var(--pk-muted)", lineHeight: "var(--leading-body)" }}>
                 {item.body}
               </div>
+              {item.link && (
+                <a href={item.link.href} target="_blank" rel="noopener noreferrer" className="achievement-link">
+                  {item.link.label} <span aria-hidden="true">↗</span>
+                  <span className="achievement-sr"> (opens in a new tab)</span>
+                </a>
+              )}
             </div>
           </div>
         ))}
@@ -142,6 +155,20 @@ export default function Achievements() {
           grid-template-areas: "media text";
           min-height: 320px;
         }
+        .achievement-link {
+          align-self: flex-start;
+          font-family: var(--pk-mono);
+          font-size: 12px;
+          letter-spacing: 0.06em;
+          color: var(--pk-copper);
+          text-decoration: underline;
+          text-decoration-color: var(--pk-border-accent);
+          text-underline-offset: 4px;
+          margin-top: 0.25rem;
+        }
+        .achievement-link:hover, .achievement-link:focus-visible { text-decoration-color: var(--pk-copper); }
+        .achievement-link:focus-visible { outline: 1px solid var(--pk-copper); outline-offset: 3px; }
+        .achievement-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
         .achievement-media {
           grid-area: media;
           overflow: hidden;

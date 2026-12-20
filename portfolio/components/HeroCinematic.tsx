@@ -398,13 +398,13 @@ export default function HeroCinematic() {
         <section id="walkthrough" ref={sectionRef} style={{ background: "var(--pk-bg)", padding: "7rem clamp(1.5rem, 5vw, 3rem) 4rem" }}>
           <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
             <p style={{ fontFamily: "var(--pk-mono)", fontSize: "12px", color: "var(--pk-accent)", letterSpacing: "0.1em", marginBottom: "1.25rem" }}>
-              Petrina Kinzel · Architectural Visualiser, Real-Time &amp; VR
+              Petrina Kinzel · 3D Visualisation, VR &amp; Real-Time Optimisation
             </p>
             <h1 style={{ fontSize: "clamp(2.75rem, 7vw, 5.5rem)", fontWeight: 400, letterSpacing: "-0.025em", lineHeight: 1.04, margin: "0 0 1.5rem", maxWidth: "820px", textWrap: "balance" } as React.CSSProperties}>
               Architecture, rendered in real time.
             </h1>
             <p style={{ fontSize: "clamp(14px, 1.5vw, 17px)", color: "var(--pk-text)", lineHeight: 1.75, maxWidth: "560px", marginBottom: "3rem", textWrap: "pretty" }}>
-              I turn Revit and CAD models into renders, animations and VR walkthroughs that help clients understand a building before it is built.
+              I turn heavy Revit and CAD models into renders and VR walkthroughs that run smoothly. One warehouse went from 37 to a locked 72 FPS on Quest&nbsp;3.
             </p>
 
             {/* Bento temporarily hidden via SHOW_BENTO, restore to re-enable. */}
@@ -503,13 +503,13 @@ export default function HeroCinematic() {
               same y: 14vh), so the headline doesn't jump down after hydration. */}
           <div ref={textGroupRef} style={{ transform: "translateY(14vh)" }}>
             <p ref={eyebrowRef} style={{ fontFamily: "var(--pk-mono)", fontSize: "12px", color: "var(--pk-accent)", letterSpacing: "0.1em", marginBottom: "1.25rem", textShadow: "0 1px 6px rgba(16,20,30,0.92), 0 1px 2px rgba(16,20,30,0.9)" }}>
-              Petrina Kinzel · Architectural Visualiser, Real-Time &amp; VR
+              Petrina Kinzel · 3D Visualisation, VR &amp; Real-Time Optimisation
             </p>
             <h1 ref={titleRef} style={{ fontSize: "clamp(2.75rem, 7vw, 5.5rem)", fontWeight: 400, letterSpacing: "-0.025em", lineHeight: 1.04, margin: "0 0 1.5rem", maxWidth: "820px", textWrap: "balance" } as React.CSSProperties}>
               Architecture, rendered in real time.
             </h1>
             <p ref={subheadRef} className="cine-sub" style={{ opacity: 0, fontSize: "clamp(14px, 1.5vw, 17px)", color: "var(--pk-text)", lineHeight: 1.75, maxWidth: "560px", textWrap: "pretty", textShadow: "0 1px 10px rgba(16,20,30,0.85), 0 1px 3px rgba(16,20,30,0.8)" }}>
-              I turn Revit and CAD models into renders, animations and VR walkthroughs that help clients understand a building before it is built.
+              I turn heavy Revit and CAD models into renders and VR walkthroughs that run smoothly. One warehouse went from 37 to a locked 72 FPS on Quest&nbsp;3.
             </p>
           </div>
         </div>
