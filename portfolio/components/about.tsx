@@ -66,7 +66,7 @@ export default function About() {
             />
           </div>
           <p style={{ color: "var(--pk-muted)", fontSize: "var(--text-lead)", lineHeight: "var(--leading-body)", maxWidth: "62ch", margin: 0 }}>
-            <strong style={{ color: "var(--pk-heading)", fontWeight: 500 }}>Architectural visualiser</strong> with three years turning Revit and CAD models into renders, animations and VR walkthroughs. At TMX Transform I helped deliver 40+ VR walkthroughs and interactive scenes used for design validation, bids and client sign-off. Based in{" "}
+            <strong style={{ color: "var(--pk-heading)", fontWeight: 500 }}>3D visualisation specialist</strong> with three years turning heavy Revit and CAD models into renders, animations and VR walkthroughs, optimised to run smoothly in real time. As Lead 3D Technical Specialist at TMX Transform, I delivered 40+ VR walkthroughs and interactive scenes with the team, used for design validation, bids and client sign-off. Based in{" "}
             <strong style={{ color: "var(--pk-heading)", fontWeight: 500 }}>Brisbane</strong>, Australian citizen, open to remote or relocation.
           </p>
         </div>
