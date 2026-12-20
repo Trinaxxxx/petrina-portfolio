@@ -112,7 +112,7 @@ export default function Contact() {
           gap: "0.5rem",
         }}
       >
-        <span>Petrina Kinzel, Architectural Visualiser</span>
+        <span>Petrina Kinzel · 3D Visualisation, VR &amp; Real-Time Optimisation</span>
         <span>© 2026 · Built for real-time</span>
       </footer>
     </>

@@ -19,21 +19,21 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://petrina-portfolio.vercel.app"),
-  title: "Petrina Kinzel | Architectural Visualiser, Real-Time & VR",
+  title: "Petrina Kinzel | 3D Visualisation, VR & Real-Time Optimisation",
   description:
-    "Architectural visualiser in Brisbane. Renders, animations and VR walkthroughs from Revit and CAD models.",
+    "3D visualisation specialist in Brisbane. Revit and CAD models turned into renders and VR walkthroughs, optimised for real time: 37 to a locked 72 FPS on Quest 3.",
   openGraph: {
-    title: "Petrina Kinzel | Architectural Visualiser, Real-Time & VR",
+    title: "Petrina Kinzel | 3D Visualisation, VR & Real-Time Optimisation",
     description:
-      "Architectural visualiser in Brisbane. Renders, animations and VR walkthroughs from Revit and CAD models.",
+      "3D visualisation specialist in Brisbane. Revit and CAD models turned into renders and VR walkthroughs, optimised for real time: 37 to a locked 72 FPS on Quest 3.",
     type: "website",
     images: [{ url: "/projects/og-cover.jpg", width: 1200, height: 630, alt: "Petrina Kinzel · VR Environment Art Showreel 2025" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Petrina Kinzel | Architectural Visualiser, Real-Time & VR",
+    title: "Petrina Kinzel | 3D Visualisation, VR & Real-Time Optimisation",
     description:
-      "Architectural visualiser in Brisbane. Renders, animations and VR walkthroughs from Revit and CAD models.",
+      "3D visualisation specialist in Brisbane. Revit and CAD models turned into renders and VR walkthroughs, optimised for real time: 37 to a locked 72 FPS on Quest 3.",
     images: ["/projects/og-cover.jpg"],
   },
 };
