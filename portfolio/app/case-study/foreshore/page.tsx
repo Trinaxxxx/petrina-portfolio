@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import Nav from "@/components/nav";
+import ForeshoreViewer from "@/components/ForeshoreViewer";
+
+// Work in progress: reachable by URL only. When the case study is ready, remove
+// `robots`, add the page to app/sitemap.ts and link it from the home page.
+export const metadata: Metadata = {
+  alternates: { canonical: "/case-study/foreshore" },
+  title: "Coastal Footbridge, Before and After | Petrina Kinzel",
+  description: "Compare an eroded creek crossing with a proposed footbridge, in 3D in a web browser.",
+  robots: { index: false, follow: false },
+};
+
+export default function Page() {
+  return (
+    <>
+      <Nav />
+      <main style={{ paddingTop: "60px" }}>
+        <ForeshoreViewer />
+      </main>
+    </>
+  );
+}
