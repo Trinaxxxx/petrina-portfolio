@@ -1,30 +1,22 @@
-// The site design: terrain, planting, the existing features and the bridge.
-// Edit this file to change the design. scene.ts only draws what is listed here.
+// The site design: headland, cove, planting, rocks and the beach stairs.
+// Edit this file to change the design. scene.ts only draws what is described here.
 //
-// Units are metres. +X is right, +Y is up, and the sea is towards -Z.
+// Units are metres. +X is right, +Y is up, the open sea is towards -Z and to
+// the left, and sea level is y = 0.
 
 export type View = "existing" | "proposed";
 
-export type PlantKind = "palm" | "youngPalm" | "cabbageTree" | "youngCabbageTree" | "shrub";
-
-export type Plant = {
-  kind: PlantKind;
-  x: number;
-  z: number;
-  /** Scale of the model. */
-  s: number;
-  /** Rotation in radians. */
-  a: number;
-};
-
+/** A box. Yaw turns it about the vertical, then pitch tips its long (z) axis. */
 export type Box = {
   at: [number, number, number];
   size: [number, number, number];
   colour: number;
-  rotate?: [number, number, number];
+  yaw?: number;
+  pitch?: number;
 };
 
 type Random = () => number;
+type Point = { x: number; y: number; z: number };
 
 // ─── Maths helpers ───────────────────────────────────────────────────────────
 
@@ -50,297 +42,386 @@ export const noise = (x: number, y: number) => {
   );
 };
 
-// ─── Bridge and boardwalk dimensions ─────────────────────────────────────────
+// ─── Stairs ──────────────────────────────────────────────────────────────────
 
-export const DECK_X = 1.2; // centre line
-export const DECK_HALF = 0.95; // half the clear width
-const DECK_Y = 0.2; // height above the flat ground
-const DECK_START = 8.6;
-const DECK_END = -10.2;
+export const STAIR_HALF = 0.85; // half the deck width
+const RAIL_HEIGHT = 1.02;
 
-const BRIDGE = { start: 1.4, end: -7, rise: 0.18 };
-const BRIDGE_LENGTH = BRIDGE.start - BRIDGE.end;
+/** Centre line of the deck, from the clifftop to the sand. Level parts are landings. */
+export const STAIRS: Point[] = [
+  { x: -0.1, y: 12.75, z: 9 },
+  { x: 0, y: 12.75, z: 2.6 },
+  { x: 0.7, y: 8.75, z: -7 },
+  { x: 0.85, y: 8.75, z: -9 },
+  { x: 2.2, y: 4.6, z: -18.6 },
+  { x: 2.6, y: 4.6, z: -20.6 },
+  { x: 9.4, y: 1.5, z: -26.8 },
+];
 
-/** Seating platform beside the boardwalk, overlooking the creek. */
-const LOOKOUT = { left: -1.55, right: DECK_X - DECK_HALF, near: 5.2, far: 2.3 };
-
-/** Deck surface height. The bridge is a gentle camber, no steeper than 1 in 14. */
-export function deckY(z: number) {
-  if (z >= BRIDGE.start || z <= BRIDGE.end) return DECK_Y;
-  return DECK_Y + BRIDGE.rise * Math.sin((Math.PI * (BRIDGE.start - z)) / BRIDGE_LENGTH) ** 2;
+/** Distance from the stairs' centre line in plan, and the deck height there. */
+export function nearestStair(x: number, z: number) {
+  let distance = Infinity;
+  let y = 0;
+  for (let i = 1; i < STAIRS.length; i++) {
+    const a = STAIRS[i - 1];
+    const b = STAIRS[i];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
+    const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+    if (d < distance) {
+      distance = d;
+      y = mix(a.y, b.y, t);
+    }
+  }
+  return { distance, y };
 }
 
-/** True where the proposed boardwalk or lookout covers the ground. */
+/** True where the proposed stairs cover the ground. */
 export const builtOver = (x: number, z: number, margin = 0.05) =>
-  Math.abs(x - DECK_X) < DECK_HALF + margin ||
-  (x > LOOKOUT.left - margin &&
-    x < LOOKOUT.right &&
-    z > LOOKOUT.far - margin &&
-    z < LOOKOUT.near + margin);
+  nearestStair(x, z).distance < STAIR_HALF + margin;
 
 // ─── Terrain ─────────────────────────────────────────────────────────────────
 
-export const CREEK_LEVEL = -0.42;
+type CoastPoint = {
+  x: number;
+  z: number;
+  /** Height of the land above the beach, and how far inland it takes to get there. */
+  top: number;
+  run: number;
+  /** 0 is a walkable slope, 1 is a sheer cliff. */
+  cliff: number;
+  /** Width of dry sand. */
+  beach: number;
+};
 
-/** Centre line of the tidal creek, which bends out to sea on the far left. */
-const creekZ = (x: number) =>
-  -3.4 + 0.7 * Math.sin(x * 0.28 + 0.9) - 11 * smoothstep(-13, -32, x);
-const creekDistance = (x: number, z: number) => Math.abs(z - creekZ(x));
+/** The back of the beach, from left to right. Land is on the +Z and +X side. */
+const COAST: CoastPoint[] = [
+  { x: -160, z: 10, top: 12, run: 16, cliff: 0.6, beach: 1 },
+  { x: -44, z: -9, top: 12, run: 17, cliff: 0.5, beach: 1 },
+  { x: -15, z: -18, top: 12, run: 22, cliff: 0.25, beach: 2 },
+  { x: -3, z: -22, top: 12, run: 25, cliff: 0, beach: 7 },
+  { x: 9, z: -25, top: 12, run: 27, cliff: 0, beach: 13 },
+  { x: 20, z: -31, top: 13, run: 26, cliff: 0, beach: 16 },
+  { x: 27, z: -42, top: 15, run: 24, cliff: 0.05, beach: 15 },
+  { x: 26, z: -54, top: 15, run: 14, cliff: 0.7, beach: 11 },
+  { x: 17, z: -62, top: 14, run: 6, cliff: 1, beach: 5 },
+  { x: 13, z: -72, top: 14, run: 5, cliff: 1, beach: 2 },
+  { x: 22, z: -88, top: 13, run: 5, cliff: 1, beach: 1 },
+  { x: 70, z: -112, top: 12, run: 6, cliff: 1, beach: 1 },
+  { x: 260, z: -150, top: 12, run: 6, cliff: 1, beach: 1 },
+];
 
-/** Ground height: flat under the path, dunes to the sides, cut by the creek. */
-export function groundY(x: number, z: number) {
-  const fromDeck = Math.abs(x - DECK_X);
-  const creek = creekDistance(x, z);
-  const bumps = smoothstep(1.1, 3.2, fromDeck) * (noise(x * 0.42 + 9, z * 0.42) - 0.45) * 0.3;
-  const dunes =
-    smoothstep(6, 17, fromDeck) *
-    (0.25 + noise(x * 0.16, z * 0.16 + 4) * 1.1) *
-    smoothstep(-13, -7, z);
-  return (
-    (bumps + dunes) * smoothstep(0.8, 5, creek) -
-    1.05 * (1 - smoothstep(0.5, 2.5, creek)) -
-    smoothstep(-10.5, -19, z) * 1.25
-  );
+/** Position relative to the coast. `inland` is negative on the beach and at sea. */
+export function coastAt(x: number, z: number) {
+  let best = Infinity;
+  let bestAcross = 0;
+  let inland = 0;
+  let at = { top: 0, run: 1, cliff: 0, beach: 1 };
+  for (let i = 1; i < COAST.length; i++) {
+    const a = COAST[i - 1];
+    const b = COAST[i];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const length = Math.hypot(dx, dz);
+    const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (length * length), 0, 1);
+    const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+    const across = (dx * (z - a.z) - dz * (x - a.x)) / length;
+    // At a corner two segments tie. The one seen more squarely knows the side.
+    if (d < best - 1e-6 || (d < best + 1e-6 && Math.abs(across) > Math.abs(bestAcross))) {
+      best = d;
+      bestAcross = across;
+      inland = across < 0 ? -d : d;
+      at = {
+        top: mix(a.top, b.top, t),
+        run: mix(a.run, b.run, t),
+        cliff: mix(a.cliff, b.cliff, t),
+        beach: mix(a.beach, b.beach, t),
+      };
+    }
+  }
+  return { inland, ...at };
 }
 
-// ─── Grass ───────────────────────────────────────────────────────────────────
+const BEACH_BACK = 1.4; // height where the sand meets the slope
+const LEDGE = { near: 11.8, far: 10.2, drop: 2 }; // rock step across the slope
 
-/** Full grass cover, ignoring structures: density at a point, and height. */
+export function groundY(x: number, z: number) {
+  const { inland, top, run, cliff, beach } = coastAt(x, z);
+  if (inland < 0) {
+    const out = -inland;
+    const ripple = (noise(x * 0.25, z * 0.25) - 0.5) * 0.12;
+    if (out < beach) return BEACH_BACK * (1 - out / beach) + ripple * (out / beach);
+    return Math.max(-5, -(out - beach) * 0.07 + ripple * smoothstep(8, 0, out - beach));
+  }
+  // Walkable slope, with a rock ledge partway up.
+  const ramp = clamp(inland / run, 0, 1);
+  const step =
+    LEDGE.drop *
+    (smoothstep(LEDGE.far, LEDGE.near, inland) - smoothstep(5, 17, inland)) *
+    (0.55 + 0.9 * noise(x * 0.12 + 7, z * 0.05)) *
+    smoothstep(26, 15, x);
+  const slope = BEACH_BACK + (top - BEACH_BACK) * (ramp * 0.75 + smoothstep(0, 1, ramp) * 0.25) + step;
+  // Cliff, with buttresses cut into the face.
+  const cut = inland - 3.4 * noise(x * 0.24, z * 0.24) - 1.5 * noise(x * 0.7 + 5, z * 0.7);
+  const face =
+    BEACH_BACK +
+    (top - BEACH_BACK) * (0.6 * smoothstep(-0.8, 1.2, cut) + 0.4 * smoothstep(1.7, 4, cut));
+  const hill = Math.min(9, 0.16 * Math.max(0, inland - run)) * smoothstep(12, 30, x);
+  const nearStairs = smoothstep(1, 4, nearestStair(x, z).distance);
+  const bumps =
+    (noise(x * 0.3 + 9, z * 0.3) - 0.5) * 1.1 * mix(0.15, 1, nearStairs) +
+    (noise(x * 0.9, z * 0.9 + 4) - 0.5) * 0.3 * mix(0.3, 1, nearStairs);
+  return mix(slope, face, smoothstep(0.1, 0.8, cliff)) + hill + bumps * smoothstep(0, 4, inland);
+}
+
+/** Steepness of the ground: rise over run. */
+export function slopeAt(x: number, z: number, e = 0.4) {
+  return Math.hypot(
+    groundY(x + e, z) - groundY(x - e, z),
+    groundY(x, z + e) - groundY(x, z - e),
+  ) / (2 * e);
+}
+
+/** Bare rock showing through the slope, 0 to 1. */
+export function rockAt(x: number, z: number) {
+  const { inland } = coastAt(x, z);
+  if (inland < 0) return 0;
+  const ledge = smoothstep(9.2, 10.4, inland) * smoothstep(12.8, 11.6, inland);
+  const patches = smoothstep(0.62, 0.78, noise(x * 0.32 + 30, z * 0.32));
+  return Math.max(ledge * 0.9, patches * 0.8);
+}
+
+// ─── Vegetation ──────────────────────────────────────────────────────────────
+
+/** Rough headland grass: density at a point, and height. */
 export function grassAt(x: number, z: number) {
-  const shore = smoothstep(-10.4, -7.4, z + (noise(x * 0.5, z * 0.5) - 0.5) * 3);
-  const cover = 0.45 + 0.55 * smoothstep(0.1, 0.3, noise(x * 0.55 + 40, z * 0.55));
-  const dry = smoothstep(CREEK_LEVEL - 0.04, CREEK_LEVEL + 0.12, groundY(x, z));
-  // Sedges stand taller along the water.
-  const sedge = 1 + 0.45 * (1 - smoothstep(1.7, 3, creekDistance(x, z)));
+  const { inland } = coastAt(x, z);
+  const edge = smoothstep(0.2, 2.4, inland + (noise(x * 0.6, z * 0.6) - 0.5) * 2);
+  const cover = 0.5 + 0.5 * smoothstep(0.2, 0.45, noise(x * 0.5 + 40, z * 0.5));
   return {
-    density: shore * cover * dry,
+    density: edge * cover * (1 - 0.85 * rockAt(x, z)),
     height:
-      (0.55 + 0.45 * shore) *
       (0.6 + 0.4 * cover) *
-      mix(0.55, 1, smoothstep(DECK_HALF, DECK_HALF + 1.1, Math.abs(x - DECK_X))) *
-      (0.75 + 0.6 * noise(x * 0.8 + 3, z * 0.8)) *
-      sedge,
+      (0.7 + 0.7 * noise(x * 0.7 + 3, z * 0.7)) *
+      // Trodden short around the clifftop viewpoint.
+      mix(0.35, 1, smoothstep(2, 8, Math.hypot(x, z - 6))),
   };
 }
 
-/** Share of the proposed grass that exists today, after erosion and foot traffic. */
-export function survivingGrass(x: number, z: number) {
-  const wander = 0.35 * Math.sin(z * 0.7);
-  const mainTrack = smoothstep(0.75, 1.5, Math.abs(x - DECK_X + 0.1 - wander));
-  const sideTrack = smoothstep(0.3, 0.9, Math.abs(x + 2.3 + 0.55 * Math.sin(z * 0.5 + 1)));
-  const banks = smoothstep(2, 3.6, creekDistance(x, z) + noise(x * 0.9, z * 0.9) - 0.5);
-  const patchy = 0.12 + 0.88 * smoothstep(0.34, 0.6, noise(x * 0.38 + 20, z * 0.38 + 7));
-  return mainTrack * mix(0.25, 1, sideTrack) * banks * patchy;
+/** Where coastal heath can grow, 0 to 1. The near slope only fills in once planted. */
+export function heathAt(x: number, z: number) {
+  const { inland } = coastAt(x, z);
+  return smoothstep(0.6, 2.2, inland) * (0.72 + 0.28 * smoothstep(0.3, 0.5, noise(x * 0.22, z * 0.22 + 60)));
 }
+
+/** Share of the proposed heath that grows here today. Distant slopes are untouched. */
+export const heathToday = (x: number, z: number) => mix(0.05, 1, smoothstep(24, 40, Math.hypot(x - 2, z + 6)));
 
 /** Ground colour (linear RGB) for one view. */
 export function groundColour(x: number, z: number, view: View): [number, number, number] {
-  const existing = view === "existing";
-  const share = existing ? survivingGrass(x, z) : builtOver(x, z) ? 0 : 1;
-  const grass = grassAt(x, z).density * share;
+  const { inland } = coastAt(x, z);
   const y = groundY(x, z);
-  const wetSand = smoothstep(-12.6, -14.2, z);
-  const mud = smoothstep(-0.08, CREEK_LEVEL, y) * smoothstep(-13, -11, z);
-  const vary = 0.85 + 0.3 * noise(x * 1.3, z * 1.3);
-  const sand = [mix(0.62, 0.33, wetSand), mix(0.47, 0.25, wetSand), mix(0.29, 0.17, wetSand)];
-  const soil = [0.135, 0.125, 0.05];
-  const bank = existing ? [0.23, 0.155, 0.09] : [0.12, 0.1, 0.055];
-  return [0, 1, 2].map((i) => mix(mix(sand[i], soil[i], grass), bank[i], mud) * vary) as [
+  const wet = smoothstep(0.55, 0.12, y);
+  const sand = [mix(0.72, 0.3, wet), mix(0.5, 0.215, wet), mix(0.29, 0.14, wet)];
+  const rock = [0.27, 0.215, 0.15];
+  const turf = view === "existing" ? [0.2, 0.185, 0.065] : [0.1, 0.1, 0.035];
+  const bare = rockAt(x, z) * (view === "existing" ? 1 : 0.6);
+  const vary = inland < 0 ? 0.94 + 0.12 * noise(x * 0.5, z * 0.5) : 0.82 + 0.36 * noise(x * 1.1, z * 1.1);
+  const land = smoothstep(-0.4, 1.4, inland + (noise(x * 0.8, z * 0.8) - 0.5) * 2);
+  return [0, 1, 2].map((i) => mix(sand[i], mix(turf[i], rock[i], bare), land) * vary) as [
     number,
     number,
     number,
   ];
 }
 
-// ─── Planting ────────────────────────────────────────────────────────────────
+// ─── Rocks ───────────────────────────────────────────────────────────────────
 
-const plants = (kind: PlantKind, list: [x: number, z: number, s: number, a: number][]): Plant[] =>
-  list.map(([x, z, s, a]) => ({ kind, x, z, s, a }));
+export type Rock = { x: number; y: number; z: number; size: [number, number, number]; yaw: number; tone: number };
 
-/** Established plants kept in the proposal, so they appear in both views. */
-export const RETAINED: Plant[] = [
-  ...plants("cabbageTree", [[-7.2, -7.4, 1.9, 0.4], [8.2, -6.9, 1.8, 2.6]]),
-  ...plants("shrub", [
-    [-5.4, -7.6, 0.4, 0.3], [6.4, -7.7, 0.36, 1.9], [9.6, -1.1, 0.42, 4.1],
-    [-9.4, -0.2, 0.45, 2.2], [-8.6, -8.2, 0.42, 5.2], [11, -7.2, 0.45, 0.9],
-  ]),
+const OUTCROPS: [x: number, z: number, size: number][] = [
+  [-3.2, -1.4, 1.5], [3.6, -2, 1.7], [0.3, -4.4, 1.4], [-5.6, -5.4, 1.6], [6.4, -6.4, 1.7],
+  [2.4, -8.6, 1.3], [-2.2, -9.4, 1.5], [9.8, -3.6, 1.5],
 ];
 
-export const PROPOSED_PLANTS: Plant[] = [
-  ...plants("palm", [
-    [-4.3, -7.3, 0.92, 0.2], [-5.5, -6.4, 0.74, 2.4], [-3.3, -8.3, 0.66, 4.4],
-    [4.9, -6.9, 1, 1.3], [6.1, -5.9, 0.8, 3.6], [3.9, -8.1, 0.7, 5.5],
-  ]),
-  ...plants("youngPalm", [
-    [3.5, 1.3, 1.05, 0.8], [-4.6, 0.6, 1.1, 3.9], [5.5, 0.4, 0.9, 5.1], [-3.5, 3.9, 0.85, 1.7],
-  ]),
-  ...plants("cabbageTree", [[7.1, 0.9, 1.5, 4], [-6.6, 1.3, 1.45, 1.1]]),
-  ...plants("youngCabbageTree", [
-    [-1.7, -0.2, 1.3, 0], [-0.8, 0.4, 1, 1.4], [3.1, 0.1, 1.25, 2.2], [-2.9, -5.9, 1.35, 3.3],
-    [-0.9, -6.6, 1.1, 5.4], [3.2, -5.6, 1.4, 4.6], [4.4, 0.5, 1, 0.6], [-3.9, -0.6, 1.2, 2.9],
-    [3, 4.2, 1.1, 3.8], [-2.4, 5.6, 1.15, 5],
-  ]),
-  ...plants("shrub", [
-    [-1.9, -7.4, 0.32, 1.2], [3, -7.2, 0.3, 3.1], [4.4, 2.6, 0.3, 4.7], [-5.8, 3.2, 0.36, 0.5],
-    [6.6, 3.1, 0.36, 2.8], [-2.7, 1.4, 0.22, 5.9],
-  ]),
-];
+/** Boulders on the slope, along the ledge and at the water's edge. */
+export function buildRocks(random: Random): { both: Rock[]; existingOnly: Rock[] } {
+  const both: Rock[] = [];
+  const existingOnly: Rock[] = [];
+  const add = (x: number, z: number, s: number, flat = 0.7) => {
+    const size: Rock["size"] = [s * (0.8 + random() * 0.6), s * flat * (0.7 + random() * 0.5), s * (0.8 + random() * 0.5)];
+    const rock = { x, y: groundY(x, z) - size[1] * 0.25, z, size, yaw: random() * 6.283, tone: 0.75 + random() * 0.5 };
+    const stair = nearestStair(x, z);
+    const reach = Math.max(size[0], size[2]);
+    // Keep the clifftop viewpoint open.
+    if (z > 1.5 && stair.distance < 1.6 + reach) return;
+    // The stairs stand above the rock. Only what would hit the deck is cleared.
+    const hitsDeck = stair.distance < STAIR_HALF + reach && rock.y + size[1] > stair.y - 0.35;
+    (hitsDeck ? existingOnly : both).push(rock);
+  };
+  // Outcrops: one large rock with smaller ones gathered around it.
+  const outcrop = (x: number, z: number, s: number) => {
+    add(x, z, s, 0.75);
+    for (let i = 0, n = 3 + Math.floor(random() * 5); i < n; i++) {
+      const angle = random() * 6.283;
+      const reach = s * (0.9 + random() * 1.5);
+      add(x + Math.cos(angle) * reach, z + Math.sin(angle) * reach, s * (0.18 + random() * 0.45));
+    }
+  };
+  // Placed by hand, for the view down the slope.
+  for (const [x, z, s] of OUTCROPS) outcrop(x, z, s);
+  for (let i = 0; i < 46; i++) {
+    const x = mix(-24, 26, random());
+    const z = mix(-26, 8, random());
+    if (coastAt(x, z).inland > 2) outcrop(x, z, 0.4 + random() ** 1.8 * 1.2);
+  }
+  for (let i = 0; i < 160; i++) {
+    const x = mix(-24, 26, random());
+    const z = mix(-26, 8, random());
+    if (coastAt(x, z).inland > 1) add(x, z, 0.14 + random() ** 3 * 0.6);
+  }
+  // Broken rock along the ledge.
+  for (let i = 0; i < 1500; i++) {
+    const x = mix(-22, 18, random());
+    const z = mix(-24, 2, random());
+    const { inland } = coastAt(x, z);
+    if (inland < 9.4 || inland > 11.8) continue;
+    // Gaps between groups, so it does not read as a wall.
+    if (noise(x * 0.35 + 11, 3) < 0.36) continue;
+    add(x, z, 0.25 + random() ** 2 * 1.35, 0.85);
+  }
+  // Fallen rock around the headland and along the left-hand shore.
+  for (let i = 0; i < 700; i++) {
+    const left = i % 2 === 0;
+    const x = left ? mix(-60, -8, random()) : mix(6, 32, random());
+    const z = left ? mix(-34, -6, random()) : mix(-84, -52, random());
+    const { inland, beach } = coastAt(x, z);
+    if (inland > 0.8 || inland < -beach - 5 || beach > 11) continue;
+    add(x, z, 0.35 + random() ** 2 * 1.7);
+  }
+  return { both, existingOnly };
+}
 
-/** Background palms: x, z, scale. Drawn as flat cards. */
-export const BACKGROUND_PALMS: [number, number, number][] = [
-  [-12.5, -8.8, 0.8], [-14, -7.9, 0.95], [-18, -7, 0.85], [-19.4, -8.2, 1], [-24, -2, 1],
-  [-27, -3.4, 0.85], [13.5, -8.6, 0.85], [15.2, -7.7, 1], [18.5, -8.8, 0.9], [23, -8, 1.05],
-  [25, -9, 0.85], [31, -8, 1], [36, -9, 1.05],
-];
+// ─── Stair structure ─────────────────────────────────────────────────────────
 
-// ─── Structures ──────────────────────────────────────────────────────────────
+const DECKING = 0xc9bfb1;
+const RAIL = 0xc6beb3;
+const POST = 0xb3aa9e;
+const BEARER = 0x7d7266;
 
-const TIMBER = 0xa3917a;
-const DECKING = 0xb7a78f;
-const BEARER = 0x5d4936;
-const STEEL = 0xc4c8c6;
-const WEATHERED = 0x8a8378;
-
-/** A box running along the deck between two points on its curve. */
-function along(x: number, z0: number, z1: number, lift: number, w: number, h: number, colour: number): Box {
-  const y0 = deckY(z0) + lift;
-  const y1 = deckY(z1) + lift;
+/** A straight timber between two points. */
+function beam(a: Point, b: Point, w: number, h: number, colour: number, lift = 0): Box {
+  const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z];
+  const length = Math.hypot(dx, dy, dz);
   return {
-    at: [x, (y0 + y1) / 2, (z0 + z1) / 2],
-    size: [w, h, Math.hypot(z1 - z0, y1 - y0) + 0.01],
+    at: [(a.x + b.x) / 2, (a.y + b.y) / 2 + lift, (a.z + b.z) / 2],
+    size: [w, h, length + w * 0.5],
     colour,
-    rotate: [-Math.atan2(y1 - y0, z1 - z0) + (z1 < z0 ? Math.PI : 0), 0, 0],
+    yaw: Math.atan2(dx, dz),
+    pitch: -Math.asin(dy / length),
   };
 }
 
-function range(from: number, to: number, count: number) {
-  return Array.from({ length: count + 1 }, (_, i) => mix(from, to, i / count));
-}
-
-export function buildBridge(random: Random): Box[] {
-  const boxes: Box[] = [];
-  const left = DECK_X - DECK_HALF;
-  const right = DECK_X + DECK_HALF;
-
-  // Decking boards.
-  for (let z = DECK_START; z > DECK_END; z -= 0.15) {
-    const slope = (deckY(z + 0.05) - deckY(z - 0.05)) / 0.1;
-    boxes.push({
-      at: [DECK_X + (random() - 0.5) * 0.02, deckY(z) - 0.02, z],
-      size: [DECK_HALF * 2, 0.04, 0.138],
-      colour: DECKING,
-      rotate: [-Math.atan(slope), 0, 0],
-    });
-  }
-  // Edge joists on the ground sections.
-  for (const x of [left + 0.08, right - 0.08]) {
-    boxes.push(
-      along(x, DECK_START, BRIDGE.start, -0.13, 0.07, 0.18, BEARER),
-      along(x, BRIDGE.end, DECK_END, -0.13, 0.07, 0.18, BEARER),
-    );
-  }
-
-  // Bridge: bearers, kerbs, handrails and wires follow the camber.
-  const stations = range(BRIDGE.start, BRIDGE.end, 8);
-  for (let i = 0; i < stations.length - 1; i++) {
-    const [z0, z1] = [stations[i], stations[i + 1]];
-    for (const x of [left + 0.18, right - 0.18]) {
-      boxes.push(along(x, z0, z1, -0.18, 0.14, 0.28, BEARER));
-    }
-    for (const x of [left + 0.04, right - 0.04]) {
-      boxes.push(
-        along(x, z0, z1, 0.06, 0.07, 0.1, TIMBER),
-        along(x, z0, z1, 1.02, 0.13, 0.05, TIMBER),
-        ...[0.3, 0.54, 0.78].map((lift) => along(x, z0, z1, lift, 0.014, 0.014, STEEL)),
-      );
-    }
-  }
-  for (const z of stations) {
-    for (const x of [left + 0.04, right - 0.04]) {
-      boxes.push({ at: [x, deckY(z) + 0.42, z], size: [0.085, 1.16, 0.085], colour: TIMBER });
-    }
-  }
-  // Two pairs of piles, set back on the banks so nothing stands in the water.
-  const crossing = creekZ(DECK_X);
-  for (const z of [crossing + 2.15, crossing - 2.15]) {
-    boxes.push({
-      at: [DECK_X, deckY(z) - 0.38, z],
-      size: [DECK_HALF * 2 + 0.1, 0.16, 0.2],
-      colour: BEARER,
-    });
-    for (const x of [left + 0.18, right - 0.18]) {
-      boxes.push({ at: [x, -0.4, z], size: [0.2, 1.1, 0.2], colour: BEARER });
-    }
-  }
-
-  // Lookout platform.
-  const width = LOOKOUT.right - LOOKOUT.left;
-  const middle = (LOOKOUT.right + LOOKOUT.left) / 2;
-  for (let z = LOOKOUT.near; z > LOOKOUT.far; z -= 0.15) {
-    boxes.push({ at: [middle, DECK_Y - 0.02, z], size: [width, 0.04, 0.138], colour: DECKING });
-  }
-  boxes.push(
-    { at: [middle, 0.07, LOOKOUT.near], size: [width, 0.18, 0.07], colour: BEARER },
-    { at: [middle, 0.07, LOOKOUT.far + 0.07], size: [width, 0.18, 0.07], colour: BEARER },
-    {
-      at: [LOOKOUT.left + 0.04, 0.07, (LOOKOUT.near + LOOKOUT.far) / 2],
-      size: [0.07, 0.18, LOOKOUT.near - LOOKOUT.far],
-      colour: BEARER,
-    },
-  );
-
-  // Bench facing the creek and the sea.
-  const benchZ = 4.3;
-  for (let i = 0; i < 4; i++) {
-    boxes.push({
-      at: [middle, DECK_Y + 0.44, benchZ - 0.17 + i * 0.115],
-      size: [1.45, 0.045, 0.1],
-      colour: 0xb39a7a,
-    });
-  }
-  for (const lift of [0.66, 0.8]) {
-    boxes.push({
-      at: [middle, DECK_Y + lift, benchZ + 0.27 + (lift - 0.66) * 0.25],
-      size: [1.45, 0.1, 0.035],
-      colour: 0xb39a7a,
-      rotate: [0.22, 0, 0],
-    });
-  }
-  for (const x of [middle - 0.58, middle + 0.58]) {
-    boxes.push(
-      { at: [x, DECK_Y + 0.21, benchZ], size: [0.09, 0.42, 0.42], colour: 0x8d8f88 },
-      {
-        at: [x, DECK_Y + 0.62, benchZ + 0.25],
-        size: [0.05, 0.52, 0.04],
-        colour: 0x8d8f88,
-        rotate: [0.22, 0, 0],
-      },
-    );
-  }
-  return boxes;
-}
-
-/** Today's site: loose planks over the creek and what is left of a dune fence. */
-export function buildExisting(random: Random): Box[] {
-  const crossing = creekZ(DECK_X);
-  const boxes: Box[] = [
-    { at: [0.98, -0.01, crossing], size: [0.24, 0.05, 4.9], colour: WEATHERED, rotate: [0.012, 0.05, 0.02] },
-    { at: [1.29, 0, crossing + 0.15], size: [0.22, 0.05, 4.7], colour: WEATHERED, rotate: [-0.01, -0.03, -0.03] },
-  ];
-  const posts: [number, number][] = [
-    [-0.9, 6.4], [-1.1, 4.7], [-0.8, 3], [-1, 1.2], [3.3, 5.6], [3.5, 3.8], [3.2, 2], [3.4, 0.4],
-    [-0.7, -7], [3.2, -7.3], [-0.9, -8.6],
-  ];
-  posts.forEach(([x, z], i) => {
-    const fallen = i === 2 || i === 6;
-    boxes.push({
-      at: [x, groundY(x, z) + (fallen ? 0.05 : 0.36), z],
-      size: [0.085, 0.95, 0.085],
-      colour: WEATHERED,
-      rotate: fallen
-        ? [Math.PI / 2, 0, random() * 3]
-        : [(random() - 0.5) * 0.5, random(), (random() - 0.5) * 0.5],
-    });
+/** The centre line moved sideways, with mitred corners. */
+function offsetLine(offset: number): Point[] {
+  const headings = STAIRS.slice(1).map((b, i) => Math.atan2(b.x - STAIRS[i].x, b.z - STAIRS[i].z));
+  return STAIRS.map((p, i) => {
+    const before = headings[Math.max(0, i - 1)];
+    const after = headings[Math.min(headings.length - 1, i)];
+    const middle = Math.atan2(Math.sin(before) + Math.sin(after), Math.cos(before) + Math.cos(after));
+    const reach = offset / Math.cos((after - before) / 2);
+    return { x: p.x + Math.cos(middle) * reach, y: p.y, z: p.z - Math.sin(middle) * reach };
   });
+}
+
+export function buildStairs(random: Random): Box[] {
+  const boxes: Box[] = [];
+
+  for (let i = 1; i < STAIRS.length; i++) {
+    const a = STAIRS[i - 1];
+    const b = STAIRS[i];
+    const run = Math.hypot(b.x - a.x, b.z - a.z);
+    const yaw = Math.atan2(b.x - a.x, b.z - a.z);
+    const level = a.y === b.y;
+    // Level parts are close-boarded. Flights have one tread per step.
+    const count = level ? Math.round(run / 0.15) : Math.round(Math.abs(b.y - a.y) / 0.165);
+    const going = run / count;
+    for (let s = 0; s < count; s++) {
+      const t = (s + 0.5) / count;
+      const y = level ? a.y : mix(a.y, b.y, (s + 1) / (count + 0.0001));
+      const colour = DECKING;
+      const at: Box["at"] = [
+        mix(a.x, b.x, t) + (random() - 0.5) * 0.02,
+        y - 0.022,
+        mix(a.z, b.z, t),
+      ];
+      if (level) {
+        boxes.push({ at, size: [STAIR_HALF * 2, 0.044, going - 0.012], colour, yaw });
+      } else {
+        // Two boards per tread, with a dark gap between.
+        for (const side of [-0.25, 0.25]) {
+          boxes.push({
+            at: [at[0] + Math.sin(yaw) * going * side, at[1], at[2] + Math.cos(yaw) * going * side],
+            size: [STAIR_HALF * 2, 0.044, going * 0.5 - 0.012],
+            colour,
+            yaw,
+          });
+        }
+      }
+    }
+  }
+  // Square platform where the stairs turn towards the beach.
+  const turn = STAIRS[5];
+  for (let s = -5; s <= 5; s++) {
+    const yaw = Math.PI - 0.51; // halfway between the two headings
+    boxes.push({
+      at: [turn.x + Math.sin(yaw) * s * 0.15, turn.y - 0.03, turn.z + Math.cos(yaw) * s * 0.15],
+      size: [STAIR_HALF * 2, 0.044, 0.138],
+      colour: DECKING,
+      yaw,
+    });
+  }
+
+  for (const side of [-1, 1]) {
+    const edge = offsetLine(side * (STAIR_HALF - 0.1));
+    const rail = offsetLine(side * (STAIR_HALF + 0.05));
+    for (let i = 1; i < STAIRS.length; i++) {
+      const drop = STAIRS[i].y === STAIRS[i - 1].y ? -0.15 : -0.2;
+      boxes.push(
+        beam(edge[i - 1], edge[i], 0.07, 0.24, BEARER, drop),
+        beam(rail[i - 1], rail[i], 0.15, 0.045, RAIL, RAIL_HEIGHT),
+        beam(rail[i - 1], rail[i], 0.045, 0.13, RAIL, RAIL_HEIGHT - 0.09),
+        beam(rail[i - 1], rail[i], 0.045, 0.13, RAIL, 0.5),
+      );
+      // Posts run from the ground to the handrail.
+      const [a, b] = [rail[i - 1], rail[i]];
+      const bays = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 2.1));
+      for (let s = i === 1 ? 0 : 1; s <= bays; s++) {
+        const t = s / bays;
+        const [x, y, z] = [mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t)];
+        const foot = groundY(x, z) - 0.4;
+        const head = y + RAIL_HEIGHT - 0.02;
+        boxes.push({
+          at: [x, (foot + head) / 2, z],
+          size: [0.1, head - foot, 0.1],
+          colour: POST,
+          yaw: Math.atan2(b.x - a.x, b.z - a.z),
+        });
+      }
+    }
+  }
   return boxes;
+}
+
+/** Figures quoted in the case study. */
+export function stairFacts() {
+  let plan = 0;
+  let treads = 0;
+  for (let i = 1; i < STAIRS.length; i++) {
+    const [a, b] = [STAIRS[i - 1], STAIRS[i]];
+    plan += Math.hypot(b.x - a.x, b.z - a.z);
+    treads += Math.round(Math.abs(b.y - a.y) / 0.165);
+  }
+  return { plan, treads, drop: STAIRS[0].y - STAIRS[STAIRS.length - 1].y };
 }

@@ -7,8 +7,8 @@ import ForeshoreCaseStudy from "@/components/ForeshoreCaseStudy";
 // `robots`, add the page to app/sitemap.ts and link it from the home page.
 export const metadata: Metadata = {
   alternates: { canonical: "/case-study/foreshore" },
-  title: "Coastal Footbridge, Before and After | Petrina Kinzel",
-  description: "Compare an eroded creek crossing with a proposed footbridge, in 3D in a web browser.",
+  title: "Beach Stairs, Before and After | Petrina Kinzel",
+  description: "Compare a rocky headland above a surf beach with a proposed set of timber stairs, in 3D in a web browser.",
   robots: { index: false, follow: false },
 };
 

@@ -1,42 +1,38 @@
 import Image from "next/image";
 import Link from "next/link";
 
-// Written part of the footbridge case study, below the 3D viewer.
+// Written part of the beach stairs case study, below the 3D viewer.
 //
 // The figures come from the scene itself. Re-check them when it changes:
-//   lengths, gradient, plant counts, grass cover: lib/foreshore/site.ts
-//   blade counts, frame rate threshold:           lib/foreshore/scene.ts
+//   steps, height, landings, rock ledge: lib/foreshore/site.ts
+//   planting counts, frame rate threshold: lib/foreshore/scene.ts
 //   triangles and draw calls: measured on the opening view, proposed side only,
-//   at 1440 x 870 with a mouse. Download: Three.js, the scene and its models.
+//   at 1440 x 870 with a mouse. Download: Three.js and the scene code, compressed.
 
 const CHANGES = [
   {
-    heading: "A proper way across",
-    body: "An 8.4 m timber bridge replaces two loose planks. It rises gently over the water and is never steeper than 1 in 14.",
+    heading: "A way down for more people",
+    body: "68 even steps take you 11 m from the clifftop to the sand, with handrails on both sides the whole way.",
   },
   {
-    heading: "Nothing standing in the creek",
-    body: "The piles sit back on the banks, clear of the water, so the creek keeps its line.",
+    heading: "Places to pause",
+    body: "Two level landings break up the climb. The lower one turns the stairs towards the widest part of the beach.",
   },
   {
-    heading: "Feet off the dunes",
-    body: "Erosion and foot traffic have left about a third of the grass. A boardwalk keeps people on one path so the rest can grow back.",
+    heading: "Stepping over the rock, not through it",
+    body: "A rock ledge about 2 m high crosses the slope. The stairs stand on posts and pass over it, so almost every boulder stays where it is.",
   },
   {
-    heading: "Planting that builds on what is there",
-    body: "The 8 established trees and shrubs at the crossing stay. 28 new palms, cabbage trees and shrubs fill in around them.",
-  },
-  {
-    heading: "A place to stop",
-    body: "A small lookout beside the path has a bench facing the creek and the sea.",
+    heading: "Heath back on the slope",
+    body: "With one route down, the rest of the slope can be left alone. Low coastal heath fills in on both sides, matching the headland beyond.",
   },
 ];
 
 const STATS = [
-  { value: "Under 1 MB", label: "downloaded when you open the 3D view" },
-  { value: "Up to 44,000", label: "blades of grass on desktop, 26,000 on touch screens" },
-  { value: "About 320,000", label: "triangles in the opening view of the proposal" },
-  { value: "60", label: "draw calls for that same view" },
+  { value: "About 140 KB", label: "downloaded when you open the 3D view" },
+  { value: "No model files", label: "every rock, bush, board and wave is generated in the browser" },
+  { value: "About 630,000", label: "triangles in the opening view of the proposal on desktop" },
+  { value: "74", label: "draw calls for that same view" },
 ];
 
 const BUILD = [
@@ -45,16 +41,16 @@ const BUILD = [
     body: "Both sides share the same ground, sea, light and camera, so they always line up. Only what the proposal changes is swapped.",
   },
   {
-    heading: "Grass that knows both states",
-    body: "Each blade stores its height today and its height in the proposal. The same grass draws both views, with no second copy in memory.",
+    heading: "Surf that follows the shoreline",
+    body: "The water knows how deep it is at every point. Waves use that to break as it gets shallow, so foam wraps around the beach and the rocks.",
   },
   {
     heading: "Shadows worked out once",
-    body: "The sun does not move, so shadows are drawn when the scene loads and then reused. Detailed shadows cover the crossing, and softer ones take over further out.",
+    body: "The sun does not move, so shadows are drawn once for each version when the scene loads, then reused.",
   },
   {
     heading: "It adapts to the device",
-    body: "If the view stays below 28 frames a second, it lowers the resolution first, then thins the grass.",
+    body: "Touch screens get less planting. If the view stays below 28 frames a second, it lowers the resolution first, then thins the grass.",
   },
 ];
 
@@ -116,22 +112,22 @@ export default function ForeshoreCaseStudy() {
 
       <section className="fc-section">
         <div className="fc-inner">
-          <h2 style={h2}>The crossing today, and the proposal</h2>
+          <h2 style={h2}>The slope today, and the proposal</h2>
           <p style={body}>
-            People reach this beach over two loose planks. The banks are eroding, the dune fence has collapsed and
-            walkers have worn tracks through the grass. The proposal gives them one good path and lets the dunes recover.
+            There is a good surf beach here and no easy way to reach it. The only route is a scramble down a rocky,
+            grassy slope with a ledge partway. The proposal is a timber stair from the clifftop to the sand.
           </p>
           <div className="fc-pair">
             <Shot
-              src="/projects/foreshore-aerial-existing.webp"
-              alt="The existing creek seen from above: bare sandy banks, brown water, two planks laid across it and leaning fence posts"
-              caption="Existing: two planks, bare banks and what is left of the dune fence."
+              src="/projects/foreshore-slope-existing.webp"
+              alt="The existing headland from the side: a steep grassy slope scattered with boulders above a curved surf beach and an ochre cliff"
+              caption="Existing: grass, boulders and a rock ledge between the clifftop and the beach."
               sizes="(max-width: 620px) 100vw, 50vw"
             />
             <Shot
-              src="/projects/foreshore-aerial-proposed.webp"
-              alt="The same view with a timber boardwalk, lookout and railed footbridge crossing clear water between thickly planted banks"
-              caption="Proposed: the same view with the boardwalk, bridge and planting in place."
+              src="/projects/foreshore-slope-proposed.webp"
+              alt="The same view with timber stairs on posts running down to the sand through dense coastal heath"
+              caption="Proposed: the same view with the stairs and heath in place."
               sizes="(max-width: 620px) 100vw, 50vw"
             />
           </div>
@@ -150,9 +146,9 @@ export default function ForeshoreCaseStudy() {
             ))}
           </div>
           <Shot
-            src="/projects/foreshore-lookout.webp"
-            alt="The proposed footbridge from the side, crossing the creek towards the sea, with a bench on the lookout platform at the right"
-            caption="The lookout and bench sit beside the path, just before the bridge."
+            src="/projects/foreshore-stairs-beach.webp"
+            alt="The lower flights of the proposed stairs turning towards the beach, with surf breaking behind"
+            caption="The lower landing turns the last flight towards the beach."
             sizes="(max-width: 900px) 100vw, 55vw"
           />
         </div>
@@ -188,9 +184,9 @@ export default function ForeshoreCaseStudy() {
         <div className="fc-inner">
           <h2 style={h2}>What a real project would add</h2>
           <p style={body}>
-            This is a self-initiated concept on a fictional site, and the bridge has not been engineered. A real scheme
-            would start from survey data, set the sun by date and location, and have engineers check the structure, access
-            and flood levels.
+            This is a self-initiated concept on a fictional site, and the stairs have not been engineered. A real scheme
+            would start from survey data, set the sun by date and location, and have specialists check the structure,
+            the stability of the slope, coastal erosion and step-free access.
           </p>
           <h3 style={{ ...h3, marginTop: "2.5rem" }}>Built with</h3>
           <ul className="fc-tools" style={{ fontSize: "var(--text-body)", lineHeight: "var(--leading-body)" }}>
@@ -198,9 +194,6 @@ export default function ForeshoreCaseStudy() {
               <li key={tool}>{tool}</li>
             ))}
           </ul>
-          <p style={{ ...body, marginTop: "0.75rem", color: "var(--pk-muted)" }}>
-            Tree, palm and shrub models are by other artists, credited in the 3D view.
-          </p>
           <Link
             href="/#work"
             className="tap-target"

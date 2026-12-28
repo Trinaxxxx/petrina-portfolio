@@ -6,29 +6,6 @@ import type { ForeshoreScene } from "@/lib/foreshore/scene";
 
 type Phase = "idle" | "loading" | "live" | "error";
 
-const CREDITS = [
-  {
-    title: "Alexander palm",
-    href: "https://sketchfab.com/3d-models/realistic-hd-alexander-palm-1630-99f418931b1c4d8582a11e5854692e02",
-    author: "PlantCatalog",
-  },
-  {
-    title: "Cabbage tree 16/50",
-    href: "https://sketchfab.com/3d-models/realistic-hd-cabbage-tree-1650-0cb76343d2ab4c32ad2b3a8e466b3bf4",
-    author: "PlantCatalog",
-  },
-  {
-    title: "Cabbage tree 47/50",
-    href: "https://sketchfab.com/3d-models/realistic-hd-cabbage-tree-4750-2e641d5c51d84a558a6b3a995786fdc2",
-    author: "PlantCatalog",
-  },
-  {
-    title: "Low Poly Shrub",
-    href: "https://sketchfab.com/3d-models/low-poly-shrub-small-texture-6e16ec47d7c246a69efffb9e857165ed",
-    author: "Natural_Disbuster",
-  },
-];
-
 // Share of the width that shows the existing site.
 const VIEWS = [
   { label: "Existing", split: 1 },
@@ -41,10 +18,10 @@ const chip: React.CSSProperties = {
   padding: "0.5rem 0.8rem",
   borderRadius: "2px",
 };
-const linkStyle: React.CSSProperties = { color: "var(--pk-copper)", textUnderlineOffset: "3px" };
+
 
 // 3D viewer that fills the screen below the 60px nav, less a strip that shows the page continues. The page
-// opens on a still image; Three.js and the models are only downloaded when the visitor asks for them.
+// opens on a still image; the 3D scene is only downloaded when the visitor asks for it.
 // A plain scroll or vertical swipe always moves the page, so the viewer never traps the visitor.
 export default function ForeshoreViewer() {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -136,18 +113,16 @@ export default function ForeshoreViewer() {
         .fv-stage:active { cursor: grabbing; }
         .fv-stage:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: -4px; }
         .fv-cover { transition: opacity var(--dur-slow) var(--ease-out-quart), visibility var(--dur-slow); }
+        .fv-scrim { background: linear-gradient(to top, rgba(16,20,30,0.94) 0%, rgba(16,20,30,0.72) 32%, rgba(16,20,30,0) 68%); }
         .fv-handle { cursor: ew-resize; touch-action: none; }
         .fv-handle:focus-visible, .fv-view:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: 3px; }
-        .fv-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 0.5rem; }
-        .fv-credits { justify-self: end; }
+        .fv-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; justify-items: start; gap: 0.5rem; }
         @media (max-width: 760px) {
-          .fv-bar { grid-template-columns: 1fr auto; }
-          .fv-views { grid-column: 1 / -1; grid-row: 1; justify-self: center; }
-          .fv-bar:has(.fv-credits[open]) .fv-hint { display: none; }
-          .fv-credits { grid-column: 2; }
+          /* The text stacks taller here, so the shade has to reach further up. */
+          .fv-scrim { background: linear-gradient(to top, rgba(16,20,30,0.95) 0%, rgba(16,20,30,0.82) 50%, rgba(16,20,30,0.6) 74%, rgba(16,20,30,0) 100%); }
+          .fv-bar { grid-template-columns: 1fr; justify-items: center; }
+          .fv-views { grid-row: 1; }
         }
-        .fv-credits summary { cursor: pointer; list-style: none; }
-        .fv-credits summary::-webkit-details-marker { display: none; }
         .fv-touch { display: none; }
         @media (pointer: coarse) {
           .fv-touch { display: inline; }
@@ -160,7 +135,7 @@ export default function ForeshoreViewer() {
         ref={hostRef}
         className="fv-stage"
         role="application"
-        aria-label="3D view of a coastal creek crossing, before and after a footbridge. Use the arrow keys to look around, and plus or minus to zoom."
+        aria-label="3D view of a coastal headland above a surf beach, before and after a set of timber stairs. Use the arrow keys to look around, and plus or minus to zoom."
         tabIndex={live ? 0 : -1}
         style={{ position: "absolute", inset: 0 }}
       />
@@ -171,8 +146,8 @@ export default function ForeshoreViewer() {
         style={{ position: "absolute", inset: 0, opacity: live ? 0 : 1, visibility: live ? "hidden" : "visible" }}
       >
         <Image
-          src="/projects/foreshore-footbridge.jpg"
-          alt="A coastal creek crossing split down the middle: eroded banks and loose planks on the left, a timber footbridge, palms and restored grass on the right"
+          src="/projects/foreshore-stairs-cover.jpg"
+          alt="A surf beach seen from the clifftop, split down the middle: a rocky, grassy slope with no path on the left, timber stairs down through coastal heath on the right"
           fill
           preload
           sizes="100vw"
@@ -180,7 +155,8 @@ export default function ForeshoreViewer() {
         />
         <div
           aria-hidden="true"
-          style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(16,20,30,0.94) 0%, rgba(16,20,30,0.72) 32%, rgba(16,20,30,0) 68%)" }}
+          className="fv-scrim"
+          style={{ position: "absolute", inset: 0 }}
         />
         <div
           style={{
@@ -192,10 +168,10 @@ export default function ForeshoreViewer() {
           }}
         >
           <h1 style={{ fontSize: "var(--text-h2)", fontWeight: 300, marginBottom: "0.75rem" }}>
-            Coastal footbridge, before and after
+            Beach stairs, before and after
           </h1>
           <p style={{ maxWidth: "46ch", fontSize: "var(--text-body)", lineHeight: "var(--leading-body)", marginBottom: "1.5rem" }}>
-            A worn creek crossing, and a proposal to bridge and replant it. Look around in 3D and drag the line to compare. Self-initiated concept, fictional site.
+            A surf beach below a rocky headland with no easy way down, and a proposal for stairs to the sand. Look around in 3D and drag the line to compare. Self-initiated concept, fictional site.
           </p>
           <button
             type="button"
@@ -306,7 +282,7 @@ export default function ForeshoreViewer() {
               fontSize: "var(--text-meta)",
             }}
           >
-            <p className="fv-hint" style={{ ...chip, justifySelf: "start" }}>
+            <p className="fv-hint" style={chip}>
               <span className="fv-mouse">Drag to look, Ctrl + scroll to zoom</span>
               <span className="fv-touch">Swipe to look, pinch to zoom</span>
             </p>
@@ -339,20 +315,6 @@ export default function ForeshoreViewer() {
                 );
               })}
             </div>
-            <details className="fv-credits" style={{ ...chip, pointerEvents: "auto", maxWidth: "340px" }}>
-              <summary>Model credits</summary>
-              <ul style={{ listStyle: "none", margin: "0.5rem 0 0", padding: 0, lineHeight: 1.6 }}>
-                {CREDITS.map((c) => (
-                  <li key={c.href}>
-                    <a href={c.href} target="_blank" rel="noopener noreferrer" style={linkStyle}>{c.title}</a> by {c.author}
-                  </li>
-                ))}
-                <li>
-                  Simplified for the web.{" "}
-                  <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style={linkStyle}>CC BY 4.0</a>
-                </li>
-              </ul>
-            </details>
           </div>
         </>
       )}

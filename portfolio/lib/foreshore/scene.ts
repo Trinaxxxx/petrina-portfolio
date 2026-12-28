@@ -1,52 +1,38 @@
-// Real-time before and after of a coastal footbridge (plain Three.js, no React).
+// Real-time before and after of a set of beach stairs (plain Three.js, no React).
 //
 // site.ts holds the design, shaders.ts the shader source, and this file builds
 // and draws both. It is loaded on demand by components/ForeshoreViewer.tsx, so
-// neither this nor Three.js is in the page's initial bundle.
+// neither this nor Three.js is in the page's initial bundle. Everything is
+// generated here: there are no model or texture files to download.
 //
 // `three` is pinned to an exact version in package.json: patchMaterial() edits
 // Three's built-in shader chunks by string, and throws if a chunk has moved.
 
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
-  BACKGROUND_PALMS,
-  CREEK_LEVEL,
-  PROPOSED_PLANTS,
-  RETAINED,
-  buildBridge,
-  buildExisting,
+  STAIR_HALF,
+  buildRocks,
+  buildStairs,
   builtOver,
   clamp,
+  coastAt,
   grassAt,
   groundColour,
   groundY,
+  heathAt,
+  heathToday,
   mix,
+  nearestStair,
+  slopeAt,
   smoothstep,
-  survivingGrass,
-  type Box,
-  type Plant,
-  type PlantKind,
+  type Rock,
   type View,
 } from "./site";
-import {
-  SHADE_NEAR,
-  SHADE_WIDE,
-  SOFT_SHADOW,
-  WIND,
-  creekMaterial,
-  roundNormals,
-  seaMaterial,
-  skyMaterial,
-  sway,
-} from "./shaders";
-
-const ASSETS = "/models/foreshore/";
-const SUN_HEIGHT = 20; // degrees above the horizon
+import { NOISE, WIND, roundNormals, seaMaterial, skyMaterial, sway } from "./shaders";
 
 export type ForeshoreScene = {
-  /** Resolves once the plants have loaded and the first frame is drawn. */
+  /** Resolves once the site is built and the first frame is drawn. */
   ready: Promise<void>;
   /** Share of the width, from the left, that shows the existing site: 0 to 1. */
   setSplit: (split: number) => void;
@@ -65,11 +51,10 @@ type PatchOptions = {
   leaf?: number;
   /** Strength of sunlight glowing through leaves. */
   glow?: number;
-  /** How strongly the baked soft shadow lands on this surface. */
-  shade?: number;
+  /** Extra fragment declarations, and code that can change diffuseColor. */
+  fragDecl?: string;
+  frag?: string;
 };
-
-type Caster = { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; map: THREE.Texture | null };
 
 export function createForeshoreScene(
   host: HTMLElement,
@@ -103,8 +88,8 @@ export function createForeshoreScene(
   host.appendChild(canvas);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 300);
-  const fog = new THREE.Fog(0xffffff, 18, 105);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 900);
+  const fog = new THREE.Fog(0xffffff, 50, 420);
   scene.fog = fog;
 
   // Everything outside these two groups is common to both views.
@@ -127,53 +112,48 @@ export function createForeshoreScene(
 
   // Reused while placing instances.
   const dummy = new THREE.Object3D();
+  dummy.rotation.order = "YXZ"; // yaw first, then pitch
   const tint = new THREE.Color();
 
   // ── Lights ────────────────────────────────────────────────────────────────
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x6b6238, 1);
-  const sun = new THREE.DirectionalLight(0xffffff, 3);
-  const sunDir = new THREE.Vector3();
-  const centre = new THREE.Vector3(0, 0, -1);
+  // Low evening sun from behind the viewer's left shoulder, softened by cloud.
+  const sunDir = new THREE.Vector3(-0.62, 0.5, 0.42).normalize();
+  const hemi = new THREE.HemisphereLight(new THREE.Color(0.8, 0.83, 1), new THREE.Color(0.42, 0.34, 0.2), 2.1);
+  const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.76, 0.5), 3.1);
+  const centre = new THREE.Vector3(4, 4, -26);
   sun.target.position.copy(centre);
+  sun.position.copy(centre).addScaledVector(sunDir, 80);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
-    left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 90,
+    left: -44, right: 44, top: 34, bottom: -34, near: 1, far: 170,
   });
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.03;
+  sun.shadow.mapSize.set(touch ? 2048 : 3072, touch ? 2048 : 3072);
+  sun.shadow.bias = -0.0008;
+  sun.shadow.normalBias = 0.05;
   scene.add(hemi, sun, sun.target);
 
   // ── Shared uniforms and material patch ────────────────────────────────────
-  const blank = track(new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1));
-  blank.needsUpdate = true;
   const uniforms = {
     uT: { value: 0 },
     uWind: { value: reducedMotion ? 0 : 1 },
     uPlan: { value: 1 }, // 0 draws the existing site, 1 the proposal
-    uShade: { value: blank as THREE.Texture },
-    uShadeN: { value: blank as THREE.Texture },
-    uSlope: { value: new THREE.Vector2() },
     uW: { value: 0.01 },
   };
   const skyUniforms = {
     sunD: { value: sunDir },
-    lo: { value: new THREE.Color() },
-    hi: { value: new THREE.Color() },
-    sc: { value: new THREE.Color() },
+    lo: { value: new THREE.Color(0.53, 0.57, 0.66) },
+    hi: { value: new THREE.Color(0.3, 0.32, 0.5) },
+    sc: { value: sun.color },
     uT: uniforms.uT,
   };
 
-  const lightsChunk = THREE.ShaderChunk.lights_fragment_begin.replace(
-    "getDirectionalLightInfo( directionalLight, directLight );",
-    "getDirectionalLightInfo( directionalLight, directLight );\n directLight.color*=gShade;",
-  );
+  fog.color.copy(skyUniforms.lo.value);
 
-  /** Adds wind, soft shadows and leaf glow to a standard Lambert material. */
+  /** Adds wind, leaf shading and leaf glow to a standard Lambert material. */
   function patchMaterial(
     material: THREE.MeshLambertMaterial,
     key: string,
-    { decl = "", normal, vert = "", leaf, glow, shade = 1 }: PatchOptions = {},
+    { decl = "", normal, vert = "", leaf, glow, fragDecl = "", frag = "" }: PatchOptions = {},
   ) {
     material.customProgramCacheKey = () => key;
     material.onBeforeCompile = (shader) => {
@@ -219,13 +199,14 @@ export function createForeshoreScene(
         "#include <common>",
         `#include <common>
         varying vec3 vW,vSoft,vC;varying float vTip;
-        ${SOFT_SHADOW}`,
+        ${fragDecl}`,
       );
       swap(
         "fragmentShader",
         "#include <color_fragment>",
         `#include <color_fragment>
-        diffuseColor.rgb*=vC;`,
+        diffuseColor.rgb*=vC;
+        ${frag}`,
       );
       if (leaf) {
         swap(
@@ -238,48 +219,60 @@ export function createForeshoreScene(
         );
       }
 
-      // Real shadows cover the middle of the site. Past 7.5 m the baked soft
-      // shadow fades in.
-      const softShadow = `
-        float fade_=smoothstep(7.5,10.,length(vW.xz-vec2(0.,-1.)));
-        if(fade_>0.)gShade=1.-.82*${shade.toFixed(2)}*softShadow(vW)*fade_;`;
-      const leafGlow = `
-        float back_=pow(saturate(dot(-geometryViewDir,directLight.direction)),2.5);
-        reflectedLight.directDiffuse+=diffuseColor.rgb*directLight.color*vec3(1.15,1.,.42)*back_*${(glow ?? 0).toFixed(2)}*vTip;`;
-      swap(
-        "fragmentShader",
-        "#include <lights_fragment_begin>",
-        `float gShade=1.;
-        ${shade > 0 ? softShadow : ""}
-        ${lightsChunk}
-        ${glow ? leafGlow : ""}`,
-      );
+      if (glow) {
+        swap(
+          "fragmentShader",
+          "#include <lights_fragment_begin>",
+          `#include <lights_fragment_begin>
+          float back_=pow(saturate(dot(-geometryViewDir,directLight.direction)),2.5);
+          reflectedLight.directDiffuse+=diffuseColor.rgb*directLight.color*vec3(1.15,1.,.42)*back_*${glow.toFixed(2)}*vTip;`,
+        );
+      }
     };
     return material;
   }
 
-  // ── Sky, sea and creek ────────────────────────────────────────────────────
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), skyMaterial(skyUniforms));
+  // ── Sky and sea ───────────────────────────────────────────────────────────
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16), skyMaterial(skyUniforms));
+  sky.renderOrder = -1;
   scene.add(sky);
 
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(500, 200), seaMaterial(skyUniforms));
-  sea.rotation.x = -Math.PI / 2;
-  sea.position.set(0, -0.32, -113.2);
-  scene.add(sea);
-
-  function buildCreek() {
-    const geometry = new THREE.PlaneGeometry(90, 17, 220, 68);
+  /** Grid lines from `from` to `to`, spaced by `step` at each position. */
+  function gridLines(from: number, to: number, step: (v: number) => number) {
+    const lines = [from];
+    while (lines[lines.length - 1] < to) {
+      const last = lines[lines.length - 1];
+      lines.push(Math.min(to, last + step(last)));
+    }
+    return lines;
+  }
+  /** A flat grid with uneven spacing, so detail goes where the viewer looks. */
+  function gridGeometry(xs: number[], zs: number[]) {
+    const geometry = new THREE.PlaneGeometry(1, 1, xs.length - 1, zs.length - 1);
     geometry.rotateX(-Math.PI / 2);
-    geometry.translate(0, CREEK_LEVEL, -4.7);
+    const position = geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) {
+      position.setXYZ(i, xs[i % xs.length], 0, zs[Math.floor(i / xs.length)]);
+    }
+    return geometry;
+  }
+
+  function buildSea() {
+    const geometry = gridGeometry(
+      gridLines(-520, 300, (x) => (x > -46 && x < 34 ? 0.9 : x > -90 && x < 60 ? 4 : 40)),
+      gridLines(-620, 0, (z) => (z > -86 ? 0.9 : z > -130 ? 4 : 40)),
+    );
     const position = geometry.attributes.position;
     const depth = new Float32Array(position.count);
     for (let i = 0; i < position.count; i++) {
-      depth[i] = CREEK_LEVEL - groundY(position.getX(i), position.getZ(i));
+      depth[i] = -groundY(position.getX(i), position.getZ(i));
     }
     geometry.setAttribute("aDepth", new THREE.BufferAttribute(depth, 1));
-    scene.add(new THREE.Mesh(geometry, creekMaterial({ ...skyUniforms, ...uniforms })));
+    const sea = new THREE.Mesh(geometry, seaMaterial(skyUniforms));
+    sea.frustumCulled = false;
+    scene.add(sea);
   }
-  buildCreek();
+  buildSea();
 
   // ── Ground ────────────────────────────────────────────────────────────────
   function paintTexture(
@@ -309,19 +302,22 @@ export function createForeshoreScene(
       g.fillRect(random() * 256, random() * 256, 1 + random() * 1.6, 1 + random() * 1.6);
     }
   });
-  grit.repeat.set(60, 40);
+
 
   function buildGround() {
-    const geometry = new THREE.PlaneGeometry(90, 52, 220, 160);
-    geometry.rotateX(-Math.PI / 2);
-    geometry.translate(0, 0, -2);
+    const geometry = gridGeometry(
+      gridLines(-90, 130, (x) => (x > -16 && x < 18 ? 0.36 : x > -34 && x < 42 ? 0.7 : 3)),
+      gridLines(-150, 22, (z) => (z > -29 ? 0.36 : z > -84 ? 0.7 : 3)),
+    );
     const position = geometry.attributes.position;
+    const uv = geometry.attributes.uv;
     const existing = new Float32Array(position.count * 3);
     const proposed = new Float32Array(position.count * 3);
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i);
       const z = position.getZ(i);
       position.setY(i, groundY(x, z));
+      uv.setXY(i, x * 0.55, z * 0.55);
       existing.set(groundColour(x, z, "existing"), i * 3);
       proposed.set(groundColour(x, z, "proposed"), i * 3);
     }
@@ -331,62 +327,134 @@ export function createForeshoreScene(
     const ground = new THREE.Mesh(
       geometry,
       patchMaterial(new THREE.MeshLambertMaterial({ map: grit }), "ground", {
-        decl: "attribute vec3 aExisting,aProposed;",
-        vert: "vC=mix(aExisting,aProposed,uPlan);",
+        decl: "attribute vec3 aExisting,aProposed;varying vec3 vN;",
+        vert: "vC=mix(aExisting,aProposed,uPlan);vN=normal;",
+        fragDecl: `varying vec3 vN;${NOISE}`,
+        // Steep ground is bare rock: ochre strata on the headland, darker stone nearby.
+        frag: `
+          float steep=1.-normalize(vN).y;
+          float bed=vW.y*1.25+n2(vW.xz*.13)*2.6;
+          float layer=n2(vec2(bed,1.))*.55+n2(vec2(bed*3.7,4.))*.45;
+          float along_=(vW.x-vW.z)*.7;
+          float crack=n2(vec2(along_*1.1,vW.y*.22))*.55+n2(vec2(along_*3.7,vW.y*1.1))*.45;
+          float pits=n2(vec2(along_*7.,vW.y*6.));
+          vec3 ochre=mix(vec3(.40,.125,.03),vec3(.66,.31,.095),layer);
+          ochre=mix(ochre,vec3(.62,.36,.16),smoothstep(.62,.9,layer)*.5);
+          ochre*=mix(.42,1.12,smoothstep(.18,.62,crack))*(.8+.35*pits);
+          ochre=mix(ochre,vec3(.26,.15,.09),smoothstep(3.4,.8,vW.y)*.75);
+          vec3 stone=mix(vec3(.20,.155,.105),vec3(.36,.285,.19),layer)*(.55+.65*crack);
+          float far_=smoothstep(-30.,-46.,vW.z);
+          float bare=smoothstep(mix(.24,.20,far_),mix(.42,.34,far_),steep+(n2(vW.xz*1.3)-.5)*.12);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(stone,ochre,far_),bare);`,
       }),
     );
-    ground.receiveShadow = true;
+    ground.castShadow = ground.receiveShadow = true;
     scene.add(ground);
   }
   buildGround();
 
   // ── Structures ────────────────────────────────────────────────────────────
-  const grain = paintTexture(256, 64, (g) => {
-    g.fillStyle = "#cfc3b4";
-    g.fillRect(0, 0, 256, 64);
-    for (let i = 0; i < 150; i++) {
-      const red = Math.floor(60 + random() * 50);
-      const green = Math.floor(45 + random() * 35);
-      const blue = Math.floor(30 + random() * 20);
-      g.fillStyle = `rgba(${red},${green},${blue},${0.05 + random() * 0.16})`;
-      g.fillRect(random() * 256 - 60, random() * 64, 60 + random() * 200, 0.6 + random() * 1.3);
-    }
-  });
   const cube = new THREE.BoxGeometry(1, 1, 1);
-  const timber = patchMaterial(new THREE.MeshLambertMaterial({ map: grain }), "timber", {
-    shade: 0.5,
+  const timber = patchMaterial(new THREE.MeshLambertMaterial(), "timber", {
+    decl: "varying vec3 vGrain;",
+    // Grain runs along the longest side of each piece, at true scale.
+    vert: `vec3 z_=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz)),g_=position*z_;
+      vGrain=z_.z>max(z_.x,z_.y)?vec3(g_.z,g_.x+g_.y*1.7,0.):z_.x>z_.y?vec3(g_.x,g_.z+g_.y*1.7,0.):vec3(g_.y,g_.x+g_.z*1.7,0.);
+      vGrain.z=fract(dot(instanceMatrix[3].xyz,vec3(3.7,5.1,7.3)))*40.;`,
+    fragDecl: `varying vec3 vGrain;${NOISE}`,
+    frag: `
+      float fine_=n2(vec2(vGrain.x*2.2+vGrain.z,vGrain.y*95.+vGrain.z)),wide_=n2(vec2(vGrain.x*.8+vGrain.z,vGrain.y*26.));
+      float split_=smoothstep(.80,.94,n2(vec2(vGrain.x*1.3+vGrain.z*2.,vGrain.y*60.)));
+      diffuseColor.rgb*=mix(vec3(.66,.58,.49),vec3(1.12,1.03,.92),fine_*.5+wide_*.5)*(1.-.5*split_);`,
   });
-  // What each view throws onto the baked soft shadow map.
-  const casters: Record<View, Caster[]> = { existing: [], proposed: [] };
 
-  function addBoxes(boxes: Box[], view: View) {
+  function addStairs() {
+    const boxes = buildStairs(random);
     const mesh = new THREE.InstancedMesh(cube, timber, boxes.length);
-    boxes.forEach(({ at, size, colour, rotate = [0, 0, 0] }, i) => {
+    boxes.forEach(({ at, size, colour, yaw = 0, pitch = 0 }, i) => {
       dummy.position.set(...at);
       dummy.scale.set(...size);
-      dummy.rotation.set(...rotate);
+      dummy.rotation.set(pitch, yaw, 0);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, tint.setHex(colour).multiplyScalar(0.82 + random() * 0.36));
-      casters[view].push({ geometry: cube, matrix: dummy.matrix.clone(), map: null });
+      mesh.setColorAt(i, tint.setHex(colour).multiplyScalar(0.84 + random() * 0.32));
     });
     mesh.castShadow = mesh.receiveShadow = true;
-    groups[view].add(mesh);
+    mesh.frustumCulled = false;
+    groups.proposed.add(mesh);
   }
-  addBoxes(buildExisting(random), "existing");
-  addBoxes(buildBridge(random), "proposed");
+  addStairs();
+
+  // ── Rocks ─────────────────────────────────────────────────────────────────
+  /** A boulder: a sphere trimmed by random flat cuts. */
+  function buildBoulder(detail: number) {
+    const cuts = Array.from({ length: 13 }, () => ({
+      normal: new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize(),
+      depth: 0.62 + random() * 0.3,
+    }));
+    const geometry = new THREE.IcosahedronGeometry(1, detail);
+    const position = geometry.attributes.position;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i).normalize();
+      let reach = 1;
+      for (const { normal, depth } of cuts) {
+        const facing = v.dot(normal);
+        if (facing > 0.05) reach = Math.min(reach, depth / facing);
+      }
+      v.multiplyScalar(reach);
+      position.setXYZ(i, v.x, v.y, v.z);
+    }
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+
+  function addRocks() {
+    const rocks = buildRocks(random);
+    const stone = patchMaterial(new THREE.MeshLambertMaterial(), "rock", {
+      fragDecl: NOISE,
+      // Warm grey with darker beds, pale lichen and a wet base near the sea.
+      frag: `
+        float grain_=n2(vW.xz*5.+vW.y*7.)*.5+n2(vW.xy*13.+vW.z*11.)*.5;
+        float beds=n2(vec2(vW.y*5.+n2(vW.xz)*2.,2.));
+        vec3 rock_=mix(vec3(.17,.135,.10),vec3(.40,.325,.235),grain_*.65+beds*.35);
+        rock_=mix(rock_,vec3(.44,.42,.31),smoothstep(.66,.8,n2(vW.xz*2.3+vW.y*2.))*.6);
+        diffuseColor.rgb*=rock_*mix(.5,1.,smoothstep(.3,1.,vW.y));`,
+    });
+    const large = [buildBoulder(3), buildBoulder(3), buildBoulder(3)];
+    const small = [buildBoulder(1), buildBoulder(1)];
+    const addShapes = (list: Rock[], shapes: THREE.BufferGeometry[], parent: THREE.Object3D) => {
+      shapes.forEach((shape, s) => {
+        const own = list.filter((_, i) => i % shapes.length === s);
+        if (!own.length) return;
+        const mesh = new THREE.InstancedMesh(shape, stone, own.length);
+        own.forEach((rock, i) => {
+          dummy.position.set(rock.x, rock.y, rock.z);
+          dummy.rotation.set(0, rock.yaw, 0);
+          dummy.scale.set(...rock.size);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+          mesh.setColorAt(i, tint.setScalar(rock.tone));
+        });
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        parent.add(mesh);
+      });
+    };
+    const isLarge = (rock: Rock) => rock.size[0] > 0.6;
+    for (const [list, parent] of [[rocks.both, scene], [rocks.existingOnly, groups.existing]] as const) {
+      addShapes(list.filter(isLarge), large, parent);
+      addShapes(list.filter((rock) => !isLarge(rock)), small, parent);
+    }
+  }
+  addRocks();
 
   // ── Grass blades ──────────────────────────────────────────────────────────
   // A grid of tiles. Each has a detailed and a simple version that share the
   // same instances, so off-screen tiles are skipped and distant ones are cheap.
-  const TILES = 7;
-  const TILE_SIZE = 2.5;
-  const FIELD = { left: -8.75, far: -9.4 };
-  const inBladeField = (x: number, z: number) =>
-    x > FIELD.left + 0.4 &&
-    x < FIELD.left + TILES * TILE_SIZE - 0.4 &&
-    z > FIELD.far + 0.4 &&
-    z < FIELD.far + TILES * TILE_SIZE - 0.4;
+  const TILES = 8;
+  const TILE_SIZE = 3.4;
+  const FIELD = { left: -13.2, far: -18.2 };
   const PER_TILE = Math.ceil(MAX_BLADES / (TILES * TILES));
   const NEAR_BLADE = {
     position: [-1, 0, 0, 1, 0, 0, -0.9, 0.35, 0, 0.9, 0.35, 0, -0.6, 0.7, 0, 0.6, 0.7, 0, 0, 1, 0],
@@ -419,10 +487,13 @@ export function createForeshoreScene(
   const nearMaterial = bladeMaterial("blade-near", "1.");
   const farMaterial = bladeMaterial("blade-far", "1.6");
 
-  /** A plant's size today as a share of its proposed size. See aB above. */
+  /**
+   * A blade's height today as a share of its proposed height. Grass is thicker
+   * today, and shorter in the proposal, where heath has filled in. See aB above.
+   */
   function shareToday(x: number, z: number) {
-    const survives = random() < survivingGrass(x, z) ? 0.55 + random() * 0.3 : 0;
-    return builtOver(x, z) ? -survives : survives;
+    const share = 1.15 + random() * 0.5;
+    return builtOver(x, z) ? -share : share;
   }
 
   type Tile = { centre: THREE.Vector3; near: THREE.Mesh; far: THREE.Mesh };
@@ -463,28 +534,26 @@ export function createForeshoreScene(
         const grass = grassAt(x, z);
         if (random() < grass.density) {
           today = shareToday(x, z);
-          // Under the deck and already bare: spend this blade somewhere else.
-          if (today !== 0 || !builtOver(x, z)) {
-            height *= grass.height;
-            break;
-          }
+          height *= grass.height;
+          break;
         }
         height = 0;
       }
       a.set([x, z, random() * 6.283, height * (0.3 + random() * 0.32)], i * 4);
-      b.set([random(), 0.12 + random() * 0.75, groundY(x, z) - 0.01, today], i * 4);
+      b.set([random(), 0.12 + random() * 0.75, groundY(x, z) - 0.03, today], i * 4);
     }
 
     const aA = new THREE.InstancedBufferAttribute(a, 4);
     const aB = new THREE.InstancedBufferAttribute(b, 4);
-    const tileCentre = new THREE.Vector3(x0 + TILE_SIZE / 2, 0.2, z0 + TILE_SIZE / 2);
+    const middle = [x0 + TILE_SIZE / 2, z0 + TILE_SIZE / 2] as const;
+    const tileCentre = new THREE.Vector3(middle[0], groundY(...middle), middle[1]);
     const make = (shape: typeof NEAR_BLADE, material: THREE.Material) => {
       const geometry = new THREE.InstancedBufferGeometry();
       geometry.setAttribute("position", new THREE.Float32BufferAttribute(shape.position, 3));
       geometry.setIndex(shape.index);
       geometry.setAttribute("aA", aA);
       geometry.setAttribute("aB", aB);
-      geometry.boundingSphere = new THREE.Sphere(tileCentre, TILE_SIZE * 0.71 + 0.9);
+      geometry.boundingSphere = new THREE.Sphere(tileCentre, TILE_SIZE * 0.71 + 2);
       const mesh = new THREE.Mesh(geometry, material);
       mesh.receiveShadow = true;
       scene.add(mesh);
@@ -509,7 +578,7 @@ export function createForeshoreScene(
       (tile.far.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(perTile * 0.7);
     }
     // Fewer blades are drawn slightly wider, so the cover still looks full.
-    uniforms.uW.value = 0.0078 * clamp(Math.sqrt(40_000 / quality.blades), 0.75, 1.7);
+    uniforms.uW.value = 0.0105 * clamp(Math.sqrt(40_000 / quality.blades), 0.75, 1.7);
   }
 
   // ── Grass clumps ──────────────────────────────────────────────────────────
@@ -557,31 +626,33 @@ export function createForeshoreScene(
 
     type Clump = { x: number; z: number; s: number; a: number; colour: THREE.Color };
     const both: Clump[] = [];
-    const byView: Record<View, Clump[]> = { existing: [], proposed: [] };
-    const COUNT = 3600;
-    for (let placed = 0, tries = 0; placed < COUNT && tries < 60_000; tries++) {
-      const inner = tries % 4 === 0;
-      const x = inner ? mix(-8.6, 8.6, random()) : mix(-36, 36, random());
-      const z = inner ? mix(-9.6, 8, random()) : mix(-11.5, 8, random());
+    const existingOnly: Clump[] = [];
+    const COUNT = touch ? 6500 : 10_000;
+    for (let placed = 0, tries = 0; placed < COUNT && tries < 80_000; tries++) {
+      const inner = tries % 3 !== 0;
+      const x = inner ? mix(-15, 17, random()) : mix(-34, 40, random());
+      const z = inner ? mix(-24, 9, random()) : mix(-46, 14, random());
       const grass = grassAt(x, z);
-      if (random() > grass.density || (!inner && inBladeField(x, z))) continue;
-      const today = shareToday(x, z);
-      if (today === 0 && builtOver(x, z, 0.3)) continue;
+      if (random() > grass.density) continue;
+      const stair = nearestStair(x, z);
+      // Keep tall clumps away from the viewpoint, where they would fill the lens.
+      if (z > 0 && stair.distance < 1.3) continue;
       const clump: Clump = {
         x,
         z,
-        s: (0.5 + random() * 0.5) * grass.height * (inBladeField(x, z) ? 0.9 : 1.2),
+        s: (0.55 + random() * 0.55) * grass.height,
         a: random() * 3.14,
         colour: new THREE.Color().setScalar(0.75 + random() * 0.5),
       };
-      if (today > 0 && !builtOver(x, z, 0.3)) both.push(clump);
-      else byView[today === 0 ? "proposed" : "existing"].push(clump);
+      // Heath replaces about half of the grass clumps in the proposal.
+      if (stair.distance < STAIR_HALF + 0.35 || random() < 0.5) existingOnly.push(clump);
+      else both.push(clump);
       placed++;
     }
     const add = (clumps: Clump[], parent: THREE.Object3D) => {
       const mesh = new THREE.InstancedMesh(crossed, material, clumps.length);
       clumps.forEach(({ x, z, s, a, colour }, i) => {
-        dummy.position.set(x, groundY(x, z), z);
+        dummy.position.set(x, groundY(x, z) - 0.04, z);
         dummy.rotation.set(0, a, 0);
         dummy.scale.setScalar(s);
         dummy.updateMatrix();
@@ -593,374 +664,164 @@ export function createForeshoreScene(
       parent.add(mesh);
     };
     add(both, scene);
-    add(byView.existing, groups.existing);
-    add(byView.proposed, groups.proposed);
+    add(existingOnly, groups.existing);
   }
   buildClumps();
 
-  // ── Trees, palms and shrubs ───────────────────────────────────────────────
-  type PlantModel = { geometry: THREE.BufferGeometry; material: THREE.MeshLambertMaterial };
-  let backgroundPalms: THREE.InstancedMesh | null = null;
-
-  /** Copies packed model data into plain float attributes, ready to edit. */
-  function unpack(source: THREE.BufferGeometry, names: string[]) {
-    const geometry = new THREE.BufferGeometry();
-    for (const name of names) {
-      const from = source.attributes[name];
-      const data = new Float32Array(from.count * from.itemSize);
-      for (let i = 0; i < from.count; i++) {
-        for (let c = 0; c < from.itemSize; c++) {
-          data[i * from.itemSize + c] = from.getComponent(i, c);
-        }
+  // ── Coastal heath ─────────────────────────────────────────────────────────
+  /** Low, wind-clipped bushes: leaf cards over a dark core. */
+  function buildHeath() {
+    // A spray of small pale leaves. Each bush tints it.
+    const leaves = paintTexture(512, 512, (g) => {
+      for (let i = 0; i < 560; i++) {
+        const angle = random() * 6.283;
+        const reach = Math.sqrt(random()) * 226;
+        const shade = Math.floor(120 + random() * 135);
+        g.save();
+        g.translate(256 + Math.cos(angle) * reach, 256 + Math.sin(angle) * reach);
+        g.rotate(angle + (random() - 0.5) * 1.5);
+        g.fillStyle = `rgb(${shade},${shade},${Math.floor(shade * 0.86)})`;
+        g.beginPath();
+        g.ellipse(0, 0, 12 + random() * 9, 3.6 + random() * 2.8, 0, 0, 6.283);
+        g.fill();
+        g.restore();
       }
-      geometry.setAttribute(name, new THREE.BufferAttribute(data, from.itemSize));
-    }
-    if (source.index) geometry.setIndex([...source.index.array]);
-    source.dispose();
-    return geometry;
-  }
-
-  const TRUNK = 4.6;
-  /** The palm model is a young plant. This lifts its crown onto a ringed trunk. */
-  function buildMaturePalm(young: THREE.BufferGeometry) {
-    const CROWN = 1.8;
-    const LEAN = 0.3;
-    const crown = young.clone().scale(CROWN, CROWN, CROWN);
-    crown.translate(LEAN, TRUNK - 0.1 * CROWN, 0);
-
-    const trunk = new THREE.CylinderGeometry(0.085, 0.12, TRUNK, 9, 46, true);
-    trunk.translate(0, TRUNK / 2, 0);
-    trunk.deleteAttribute("uv");
-    const position = trunk.attributes.position;
-    const colours = new Float32Array(position.count * 4);
-    for (let i = 0; i < position.count; i++) {
-      const y = position.getY(i);
-      const ring = Math.round((y / TRUNK) * 46) % 2 ? 1 : 0.72;
-      const flare = 1 + 0.5 * smoothstep(0.5, 0, y);
-      const t = y / TRUNK;
-      position.setX(i, position.getX(i) * flare + LEAN * t * t);
-      position.setZ(i, position.getZ(i) * flare);
-      const shade = ring * (0.9 + random() * 0.15);
-      colours.set([0.3 * shade, 0.27 * shade, 0.225 * shade, 1], i * 4);
-    }
-    trunk.setAttribute("color", new THREE.BufferAttribute(colours, 4));
-    return mergeGeometries([crown, trunk]);
-  }
-
-  function addPlants(model: PlantModel, plants: Plant[], view: View | "both") {
-    if (!plants.length) return;
-    const mesh = new THREE.InstancedMesh(model.geometry, model.material, plants.length);
-    plants.forEach((plant, i) => {
-      dummy.position.set(plant.x, groundY(plant.x, plant.z) - 0.03, plant.z);
-      dummy.rotation.set(0, plant.a, 0);
-      dummy.scale.setScalar(plant.s);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      const caster = {
-        geometry: model.geometry,
-        matrix: dummy.matrix.clone(),
-        map: model.material.map,
-      };
-      if (view !== "proposed") casters.existing.push(caster);
-      if (view !== "existing") casters.proposed.push(caster);
     });
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.computeBoundingSphere();
-    (view === "both" ? scene : groups[view]).add(mesh);
-  }
+    leaves.wrapS = leaves.wrapT = THREE.ClampToEdgeWrapping;
 
-  /** Photographs the mature palm onto a flat card, used for the background. */
-  function buildBackgroundPalms(palm: PlantModel) {
-    palm.geometry.computeBoundingBox();
-    const box = palm.geometry.boundingBox!;
-    const height = box.max.y;
-    const half = Math.max(box.max.x, -box.min.x);
-    const photoCamera = new THREE.OrthographicCamera(-half, half, height, 0, 0.1, 60);
-    photoCamera.position.set(0, 0, 30);
-    const photo = track(
-      new THREE.WebGLRenderTarget(512, 768, {
-        type: THREE.HalfFloatType,
-        generateMipmaps: true,
-        minFilter: THREE.LinearMipmapLinearFilter,
-        samples: 4,
+    const out = new THREE.Vector3();
+    const facing = new THREE.Vector3(0, 0, 1);
+    const spin = new THREE.Quaternion();
+    /** Cards spread evenly over a dome one metre in radius. */
+    const dome = (cards: number, size: number) =>
+      mergeGeometries(
+        Array.from({ length: cards }, (_, i) => {
+          const up = 0.02 + 0.98 * ((i + 0.5) / cards);
+          const angle = i * 2.39996 + random() * 0.5;
+          const flat = Math.sqrt(1 - up * up);
+          out.set(Math.cos(angle) * flat, up, Math.sin(angle) * flat);
+          const card = new THREE.PlaneGeometry(size, size);
+          card.rotateZ(random() * 6.283);
+          // Leaning cards overlap like foliage instead of closing into a ball.
+          const lean = out.clone();
+          lean.x += (random() - 0.5) * 1.1;
+          lean.y += (random() - 0.2) * 0.8;
+          lean.z += (random() - 0.5) * 1.1;
+          card.applyQuaternion(spin.setFromUnitVectors(facing, lean.normalize()));
+          const reach = 0.78 + random() * 0.24;
+          card.translate(out.x * reach, out.y * reach * 0.86, out.z * reach);
+          return card;
+        }),
+      );
+    const coreOf = (around: number, up: number) =>
+      new THREE.SphereGeometry(0.8, around, up, 0, 6.2832, 0, 1.62).scale(1, 0.86, 1);
+
+    const foliage = patchMaterial(
+      new THREE.MeshLambertMaterial({
+        map: leaves,
+        side: THREE.DoubleSide,
+        alphaTest: 0.4,
+        alphaToCoverage: true,
       }),
+      "heath",
+      {
+        leaf: 0.7,
+        glow: 0.35,
+        // Darker low down and inside, so each bush sits in its own shade.
+        vert: `${roundNormals(-0.1, 1.1)}${sway(0.05, 1)}
+          vC=vec3(mix(.34,1.25,smoothstep(.05,.85,position.y)))*mix(.7,1.,smoothstep(.7,1.,length(position)));`,
+      },
     );
-    const flat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    const studio = new THREE.Scene();
-    studio.add(new THREE.Mesh(palm.geometry, flat));
-    renderer.setRenderTarget(photo);
-    renderer.setClearColor(0x2c3f18, 0);
-    renderer.clear();
-    renderer.render(studio, photoCamera);
-    renderer.setRenderTarget(null);
-    flat.dispose();
-
-    const card = new THREE.PlaneGeometry(half * 2, height);
-    card.translate(0, height / 2, 0);
-    const mesh = new THREE.InstancedMesh(
-      card,
-      patchMaterial(
-        new THREE.MeshLambertMaterial({
-          map: photo.texture,
-          alphaTest: 0.3,
-          alphaToCoverage: true,
-          side: THREE.DoubleSide,
-        }),
-        "palm-far",
-        {
-          shade: 0,
-          leaf: 0.95,
-          glow: 0.4,
-          vert: "vSoft=normalize(vec3(position.x*.2,(position.y-5.)*.2+.4,.35));vTip=smoothstep(4.,5.,position.y);",
-        },
-      ),
-      BACKGROUND_PALMS.length,
-    );
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    for (const [x, z, s] of BACKGROUND_PALMS) {
-      dummy.position.set(x, groundY(x, z), z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(s);
-      dummy.updateMatrix();
-      const caster = { geometry: palm.geometry, matrix: dummy.matrix.clone(), map: null };
-      casters.existing.push(caster);
-      casters.proposed.push(caster);
-    }
-    return mesh;
-  }
-
-  async function loadPlants() {
-    const gltf = new GLTFLoader();
-    const loadGeometry = async (name: string, attributes: string[]) => {
-      const { scene: model } = await gltf.loadAsync(`${ASSETS}${name}.glb`);
-      let found: THREE.BufferGeometry | undefined;
-      model.updateMatrixWorld(true);
-      model.traverse((object) => {
-        if (!(object instanceof THREE.Mesh) || found) return;
-        found = unpack(object.geometry, attributes).applyMatrix4(object.matrixWorld);
-      });
-      if (!found) throw new Error(`${name}.glb has no mesh`);
-      return found;
-    };
-    const coloured = ["position", "normal", "color"];
-    const [youngPalm, cabbageTree, youngCabbageTree, shrub, shrubMap] = await Promise.all([
-      loadGeometry("alexander-palm", coloured),
-      loadGeometry("cabbage-tree", coloured),
-      loadGeometry("cabbage-tree-young", coloured),
-      loadGeometry("shrub", ["position", "normal", "uv"]),
-      new THREE.TextureLoader().loadAsync(`${ASSETS}bush.webp`),
-    ]);
-    if (disposed) {
-      shrubMap.dispose();
-      return;
-    }
-    track(shrubMap);
-    shrubMap.colorSpace = THREE.SRGBColorSpace;
-    shrubMap.anisotropy = 4;
-    shrubMap.flipY = false; // glTF texture coordinates start at the top left
-    shrubMap.wrapS = shrubMap.wrapT = THREE.RepeatWrapping;
-
-    // Models are coloured per vertex. Only green parts let sunlight through.
-    const leafy = (key: string, middle: number, top: number, bend: number) =>
-      patchMaterial(
-        new THREE.MeshLambertMaterial({
-          vertexColors: true,
-          side: THREE.DoubleSide,
-          shadowSide: THREE.DoubleSide,
-          color: new THREE.Color().setScalar(1.5),
-        }),
-        key,
-        {
-          shade: 0,
-          leaf: 0.45,
-          glow: 0.75,
-          vert: `${roundNormals(middle, 0.9)}${sway(bend, top)}
-            vTip=smoothstep(.004,.04,color.g-color.r);`,
-        },
-      );
-    const models: Record<PlantKind, PlantModel> = {
-      palm: {
-        geometry: buildMaturePalm(youngPalm),
-        material: leafy("palm", TRUNK + 0.8, TRUNK + 3, 0.3),
-      },
-      youngPalm: { geometry: youngPalm, material: leafy("palm-young", 0.6, 1.8, 0.14) },
-      cabbageTree: { geometry: cabbageTree, material: leafy("cabbage", 1.4, 2.1, 0.07) },
-      youngCabbageTree: {
-        geometry: youngCabbageTree,
-        material: leafy("cabbage-young", 0.3, 0.85, 0.05),
-      },
-      shrub: {
-        geometry: shrub,
-        material: patchMaterial(
-          new THREE.MeshLambertMaterial({
-            map: shrubMap,
-            side: THREE.DoubleSide,
-            shadowSide: THREE.DoubleSide,
-            alphaTest: 0.3,
-            alphaToCoverage: true,
-          }),
-          "shrub",
-          {
-            shade: 0.3,
-            leaf: 0.75,
-            glow: 0.5,
-            vert: `${roundNormals(0, 1)}${sway(0.12, 1.8)}
-              vC=vec3(1.15,.62,1.0)*mix(.4,1.,smoothstep(.4,1.9,length(c_)));`,
-          },
-        ),
-      },
-    };
-    for (const kind of Object.keys(models) as PlantKind[]) {
-      const ofKind = (list: Plant[]) => list.filter((plant) => plant.kind === kind);
-      addPlants(models[kind], ofKind(RETAINED), "both");
-      addPlants(models[kind], ofKind(PROPOSED_PLANTS), "proposed");
-    }
-    backgroundPalms = buildBackgroundPalms(models.palm);
-  }
-
-  // ── Baked soft shadows ────────────────────────────────────────────────────
-  // Every object is flattened onto the ground along the sun's direction, seen
-  // from above, then blurred. One small picture shades the whole site.
-  function bakeSoftShadows(view: View) {
-    const lookDown = (size: number, z: number) => {
-      const c = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 0.1, 20);
-      c.position.set(0, 10, z);
-      c.up.set(0, 0, -1);
-      c.lookAt(0, 0, z);
-      return c;
-    };
-    const target = () => new THREE.WebGLRenderTarget(1024, 1024, { generateMipmaps: false });
-    const wide = track(target());
-    const near = track(target());
-    const scratch = target();
-
-    const slopeX = sunDir.x / sunDir.y;
-    const slopeZ = sunDir.z / sunDir.y;
-    uniforms.uSlope.value.set(slopeX, slopeZ);
-    const flatten = new THREE.Matrix4().set(
-      1, -slopeX, 0, 0,
-      0, 0.001, 0, 0,
-      0, -slopeZ, 1, 0,
-      0, 0, 0, 1,
-    );
-
-    const solid = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false });
-    const cutout = solid.clone();
-    cutout.alphaTest = 0.3;
-    cutout.map = casters[view].find((caster) => caster.map)?.map ?? null;
-    // Keep the leaf's cut-out but paint it solid white.
-    cutout.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <opaque_fragment>",
-        "#include <opaque_fragment>\ngl_FragColor=vec4(1.);",
-      );
-    };
-    const silhouettes = new THREE.Scene();
-    for (const { geometry, matrix, map } of casters[view]) {
-      const mesh = new THREE.Mesh(geometry, map ? cutout : solid);
-      mesh.matrixAutoUpdate = false;
-      mesh.frustumCulled = false;
-      mesh.matrix.copy(flatten).multiply(matrix);
-      silhouettes.add(mesh);
-    }
-
-    const blur = new THREE.ShaderMaterial({
-      depthTest: false,
-      uniforms: {
-        t: { value: null as THREE.Texture | null },
-        d: { value: new THREE.Vector2() },
-      },
-      vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}",
-      fragmentShader: /* glsl */ `
-        varying vec2 u;uniform sampler2D t;uniform vec2 d;
-        void main(){
-          float s=0.,w=0.;
-          for(int i=-5;i<=5;i++){float k=exp(-float(i*i)*.09);s+=k*texture2D(t,u+d*float(i)).r;w+=k;}
-          gl_FragColor=vec4(vec3(s/w),1.);
-        }`,
+    const inside = patchMaterial(new THREE.MeshLambertMaterial(), "heath-core", {
+      vert: "vC=vec3(.2);",
     });
-    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blur);
-    quad.frustumCulled = false;
-    const blurScene = new THREE.Scene().add(quad);
 
-    renderer.setClearColor(0x000000, 1);
-    const passes: [THREE.WebGLRenderTarget, THREE.OrthographicCamera, number][] = [
-      [wide, lookDown(SHADE_WIDE, 0), 1.3],
-      [near, lookDown(SHADE_NEAR, -1), 0.75],
+    const palette = [
+      [0.3, 0.3, 0.07], [0.42, 0.4, 0.1], [0.2, 0.25, 0.07], [0.13, 0.18, 0.055],
+      [0.32, 0.36, 0.2], [0.5, 0.42, 0.13], [0.17, 0.2, 0.05],
     ];
-    for (const [output, from, radius] of passes) {
-      renderer.setRenderTarget(output);
-      renderer.clear();
-      renderer.render(silhouettes, from);
-      blur.uniforms.t.value = output.texture;
-      blur.uniforms.d.value.set(radius / 1024, 0);
-      renderer.setRenderTarget(scratch);
-      renderer.render(blurScene, from);
-      blur.uniforms.t.value = scratch.texture;
-      blur.uniforms.d.value.set(0, radius / 1024);
-      renderer.setRenderTarget(output);
-      renderer.render(blurScene, from);
-    }
-    renderer.setRenderTarget(null);
+    type Bush = { x: number; z: number; r: number; h: number; a: number; colour: THREE.Color };
+    const scatter = (count: number, box: [number, number, number, number], small: number, large: number) => {
+      const kept: Bush[] = [];
+      const planted: Bush[] = [];
+      for (let placed = 0, tries = 0; placed < count && tries < count * 8; tries++) {
+        const x = mix(box[0], box[1], random());
+        const z = mix(box[2], box[3], random());
+        if (random() > heathAt(x, z)) continue;
+        if (slopeAt(x, z) > 1.15) continue;
+        const r = mix(small, large, random() ** 1.6) * mix(0.7, 1, smoothstep(0.5, 6, coastAt(x, z).inland));
+        const stair = nearestStair(x, z);
+        if (stair.distance < STAIR_HALF + 0.15 + r * 0.85) continue;
+        // Neighbouring bushes tend to be the same species.
+        const patch = Math.floor((Math.sin(x * 0.55) + Math.sin(z * 0.47 + x * 0.2) + 2) * 1.5 + random() * 2.2);
+        const [red, green, blue] = palette[patch % palette.length];
+        const light = 0.8 + random() * 0.45;
+        const bush: Bush = {
+          x, z, r, h: r * (0.62 + random() * 0.4), a: random() * 6.283,
+          colour: new THREE.Color(red * light, green * light, blue * light),
+        };
+        (random() < heathToday(x, z) ? kept : planted).push(bush);
+        placed++;
+      }
+      return { kept, planted };
+    };
+    type Shape = { leaves: THREE.BufferGeometry; core: THREE.BufferGeometry };
+    const add = (bushes: Bush[], shape: Shape, parent: THREE.Object3D) => {
+      if (!bushes.length) return;
+      for (const [geometry, material] of [[shape.leaves, foliage], [shape.core, inside]] as const) {
+        const mesh = new THREE.InstancedMesh(geometry, material, bushes.length);
+        bushes.forEach(({ x, z, r, h, a, colour }, i) => {
+          dummy.position.set(x, groundY(x, z) - 0.12 * r, z);
+          dummy.rotation.set(0, a, 0);
+          dummy.scale.set(r, h, r);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+          mesh.setColorAt(i, colour);
+        });
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        parent.add(mesh);
+      }
+    };
 
-    scratch.dispose();
-    blur.dispose();
-    quad.geometry.dispose();
-    solid.dispose();
-    cutout.dispose();
-    return { wide: wide.texture, near: near.texture };
+    const detailed = { leaves: dome(touch ? 26 : 38, 0.72), core: coreOf(8, 3) };
+    const simple = { leaves: dome(11, 1.15), core: coreOf(5, 2) };
+    const near = scatter(touch ? 900 : 1300, [-15, 18, -27, 12], 0.4, 1.15);
+    const middle = scatter(touch ? 1100 : 1500, [-44, 48, -56, 16], 0.7, 1.7);
+    const distant = scatter(touch ? 1700 : 2600, [14, 118, -118, 14], 1.1, 2.6);
+    add(near.kept, detailed, scene);
+    add(near.planted, detailed, groups.proposed);
+    add([...middle.kept, ...distant.kept], simple, scene);
+    add([...middle.planted, ...distant.planted], simple, groups.proposed);
   }
-
-  // ── Sun ───────────────────────────────────────────────────────────────────
-  // Artistic, not astronomical: the direction is fixed and only height varies.
-  function setSun(degrees: number) {
-    const e = (degrees * Math.PI) / 180;
-    const k = smoothstep(6, 45, degrees); // 0 is golden hour, 1 is midday
-    sunDir.set(-0.62 * Math.cos(e), Math.sin(e), -0.785 * Math.cos(e)).normalize();
-    sun.position.copy(centre).addScaledVector(sunDir, 45);
-    sun.color.setRGB(1, mix(0.62, 0.93, k), mix(0.3, 0.8, k));
-    sun.intensity = mix(4.6, 3.6, k);
-    hemi.color.setRGB(mix(0.72, 0.7, k), mix(0.78, 0.85, k), 1);
-    hemi.groundColor.setRGB(0.42, 0.36, 0.2);
-    hemi.intensity = mix(1.25, 1.5, k);
-    skyUniforms.lo.value.setRGB(mix(0.86, 0.5, k), mix(0.46, 0.66, k), mix(0.2, 0.78, k));
-    skyUniforms.hi.value.setRGB(mix(0.1, 0.06, k), mix(0.24, 0.21, k), mix(0.46, 0.6, k));
-    skyUniforms.sc.value.copy(sun.color);
-    fog.color.setRGB(mix(0.8, 0.5, k), mix(0.47, 0.64, k), mix(0.24, 0.74, k));
-  }
+  buildHeath();
 
   // ── Views ─────────────────────────────────────────────────────────────────
   // Both share one light, so each keeps its own shadow maps and swaps them in.
-  type Shadows = { wide: THREE.Texture; near: THREE.Texture; map: typeof sun.shadow.map };
-  const shadows: Partial<Record<View, Shadows>> = {};
+  const shadowMaps: Partial<Record<View, typeof sun.shadow.map>> = {};
 
   function show(view: View) {
     groups.existing.visible = view === "existing";
     groups.proposed.visible = view === "proposed";
     uniforms.uPlan.value = view === "proposed" ? 1 : 0;
-    const own = shadows[view];
-    if (!own) return;
-    uniforms.uShade.value = own.wide;
-    uniforms.uShadeN.value = own.near;
-    sun.shadow.map = own.map;
+    sun.shadow.map = shadowMaps[view] ?? null;
   }
 
   function prepareShadows(view: View) {
-    shadows[view] = { ...bakeSoftShadows(view), map: null };
     show(view);
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera); // creates and fills sun.shadow.map
-    shadows[view].map = sun.shadow.map;
+    shadowMaps[view] = sun.shadow.map;
   }
 
   // ── Camera controls ───────────────────────────────────────────────────────
-  const orbit = { azimuth: -0.5, polar: 1.3, distance: 10.4 };
-  const lookAt = new THREE.Vector3(0.6, 0.95, -2.2);
+  // Opens at eye level on the clifftop, looking down the line of the stairs.
+  const orbit = { azimuth: -0.12, polar: 1.375, distance: 21 };
+  const lookAt = new THREE.Vector3(2.4, 11, -14.6);
   const nudge = (azimuth: number, polar: number, zoom = 1) => {
-    orbit.azimuth = clamp(orbit.azimuth + azimuth, -1.3, 1.3);
-    orbit.polar = clamp(orbit.polar + polar, 0.75, 1.5);
-    orbit.distance = clamp(orbit.distance * zoom, 4, 14);
+    orbit.azimuth = clamp(orbit.azimuth + azimuth, -1.25, 1.1);
+    orbit.polar = clamp(orbit.polar + polar, 0.7, 1.5);
+    orbit.distance = clamp(orbit.distance * zoom, 9, 24);
   };
 
   const pointers = new Map<number, [number, number]>();
@@ -1032,13 +893,13 @@ export function createForeshoreScene(
     renderer.setPixelRatio(quality.pixelRatio);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    camera.fov = width < height * 1.1 ? 62 : 46;
+    camera.fov = width < height * 1.1 ? 64 : 50;
     camera.updateProjectionMatrix();
   }
 
   function placeCamera() {
     // A slow drift shows the scene is live. Skipped for reduced motion.
-    const drift = reducedMotion ? 0 : Math.sin(clock * 0.2) * 0.12;
+    const drift = reducedMotion ? 0 : Math.sin(clock * 0.2) * 0.02;
     const azimuth = orbit.azimuth + drift;
     const across = orbit.distance * Math.sin(orbit.polar);
     camera.position.set(
@@ -1048,7 +909,7 @@ export function createForeshoreScene(
     );
     camera.position.y = Math.max(
       camera.position.y,
-      groundY(camera.position.x, camera.position.z) + 0.55,
+      groundY(camera.position.x, camera.position.z) + 1.5,
     );
     camera.lookAt(lookAt);
     sky.position.copy(camera.position);
@@ -1057,20 +918,8 @@ export function createForeshoreScene(
   function draw() {
     placeCamera();
 
-    // Background palms are flat cards, so keep them facing the camera.
-    if (backgroundPalms) {
-      for (let i = 0; i < BACKGROUND_PALMS.length; i++) {
-        const [x, z, s] = BACKGROUND_PALMS[i];
-        dummy.position.set(x, groundY(x, z) - 0.05, z);
-        dummy.rotation.set(0, Math.atan2(camera.position.x - x, camera.position.z - z), 0);
-        dummy.scale.set(i % 2 ? -s : s, s, s);
-        dummy.updateMatrix();
-        backgroundPalms.setMatrixAt(i, dummy.matrix);
-      }
-      backgroundPalms.instanceMatrix.needsUpdate = true;
-    }
     for (const tile of tiles) {
-      const close = camera.position.distanceTo(tile.centre) < 6;
+      const close = camera.position.distanceTo(tile.centre) < 8;
       tile.near.visible = close;
       tile.far.visible = !close;
     }
@@ -1170,17 +1019,16 @@ export function createForeshoreScene(
       object.material.dispose();
       if (object instanceof THREE.InstancedMesh) object.dispose();
     });
-    shadows.existing?.map?.dispose();
-    shadows.proposed?.map?.dispose();
+    shadowMaps.existing?.dispose();
+    shadowMaps.proposed?.dispose();
     disposables.forEach((item) => item.dispose());
     renderer.dispose();
     renderer.forceContextLoss();
     canvas.remove();
   }
 
-  const ready = loadPlants().then(() => {
+  const ready = Promise.resolve().then(() => {
     if (disposed) return;
-    setSun(SUN_HEIGHT);
     applyBladeCount();
     resize();
     placeCamera();
