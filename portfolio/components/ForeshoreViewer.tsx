@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import type { ForeshoreScene } from "@/lib/foreshore/scene";
+import type { ForeshoreScene, FrameRate } from "@/lib/foreshore/scene";
 
 type Phase = "idle" | "loading" | "live" | "error";
 
@@ -20,6 +20,33 @@ const chip: React.CSSProperties = {
 };
 
 
+/** Shown only with ?fps in the address. Averages the last ten seconds. */
+function FrameRateCounter({ rates }: { rates: FrameRate[] }) {
+  const now = rates[rates.length - 1];
+  const average = rates.reduce((sum, rate) => sum + rate.fps, 0) / rates.length;
+  return (
+    <p
+      style={{
+        ...chip,
+        position: "absolute",
+        zIndex: 1,
+        top: "4.5rem",
+        left: "clamp(1rem, 3vw, 2rem)",
+        pointerEvents: "none",
+        fontSize: "var(--text-meta)",
+        lineHeight: 1.6,
+        fontVariantNumeric: "tabular-nums",
+      }}
+    >
+      {Math.round(now.fps)} fps now
+      <br />
+      {Math.round(average)} fps average, last {rates.length} s
+      <br />
+      Sharpness {Math.round(now.sharpness * 100)}%, grass {Math.round(now.grass * 100)}%
+    </p>
+  );
+}
+
 // 3D viewer that fills the screen below the 60px nav, less a strip that shows the page continues. The page
 // opens on a still image; the 3D scene is only downloaded when the visitor asks for it.
 // A plain scroll or vertical swipe always moves the page, so the viewer never traps the visitor.
@@ -28,6 +55,7 @@ export default function ForeshoreViewer() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [attempt, setAttempt] = useState(0);
   const [split, setSplit] = useState(0.5);
+  const [rates, setRates] = useState<FrameRate[]>([]);
   const sceneRef = useRef<ForeshoreScene | null>(null);
   const slideRef = useRef(0);
 
@@ -47,7 +75,13 @@ export default function ForeshoreViewer() {
     (async () => {
       const { createForeshoreScene } = await import("@/lib/foreshore/scene");
       if (cancelled) return;
-      scene = createForeshoreScene(host, { split: 0.5, onContextLost: () => fail() });
+      // Adding ?fps to the address shows a frame rate counter, for testing on real devices.
+      const measure = new URLSearchParams(window.location.search).has("fps");
+      scene = createForeshoreScene(host, {
+        split: 0.5,
+        onContextLost: () => fail(),
+        onFrameRate: measure ? (rate) => setRates((last) => [...last.slice(-9), rate]) : undefined,
+      });
       await scene.ready;
       if (cancelled) return;
       sceneRef.current = scene;
@@ -196,6 +230,8 @@ export default function ForeshoreViewer() {
           </p>
         </div>
       </div>
+
+      {live && rates.length > 0 && <FrameRateCounter rates={rates} />}
 
       {live && (
         <>

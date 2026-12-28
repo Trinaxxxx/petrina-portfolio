@@ -31,6 +31,9 @@ import {
 } from "./site";
 import { NOISE, WIND, roundNormals, seaMaterial, skyMaterial, sway } from "./shaders";
 
+/** One second of measured performance. Sharpness and grass are shares of the starting quality. */
+export type FrameRate = { fps: number; sharpness: number; grass: number };
+
 export type ForeshoreScene = {
   /** Resolves once the site is built and the first frame is drawn. */
   ready: Promise<void>;
@@ -58,7 +61,11 @@ type PatchOptions = {
 
 export function createForeshoreScene(
   host: HTMLElement,
-  { split: initialSplit = 0, onContextLost }: { split?: number; onContextLost?: () => void } = {},
+  {
+    split: initialSplit = 0,
+    onContextLost,
+    onFrameRate,
+  }: { split?: number; onContextLost?: () => void; onFrameRate?: (rate: FrameRate) => void } = {},
 ): ForeshoreScene {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const touch = matchMedia("(pointer: coarse)").matches;
@@ -69,6 +76,8 @@ export function createForeshoreScene(
     blades: MAX_BLADES,
     pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
   };
+
+  const startRatio = quality.pixelRatio;
 
   // The canvas is opaque so soft leaf edges never show the page colour through.
   const canvas = document.createElement("canvas");
@@ -949,6 +958,7 @@ export function createForeshoreScene(
     const elapsed = now - rate.since;
     if (elapsed < 1000) return;
     const fps = (rate.frames * 1000) / elapsed;
+    onFrameRate?.({ fps, sharpness: quality.pixelRatio / startRatio, grass: quality.blades / MAX_BLADES });
     rate.since = now;
     rate.frames = 0;
     rate.slow = fps < 28 ? rate.slow + 1 : 0;

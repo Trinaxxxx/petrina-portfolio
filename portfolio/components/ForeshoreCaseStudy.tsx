@@ -33,7 +33,7 @@ const USES = [
   { heading: "Approvals", body: "Help explain a proposal alongside the drawings." },
 ];
 
-// Add a measured phone frame rate here, for example
+// Add a measured phone frame rate here (open the page with ?fps to read it), for example
 // { value: "60 fps", label: "on iPhone 15" }. Never an estimate.
 const STATS = [{ value: "About 140 KB", label: "downloaded when you open the 3D view" }];
 
@@ -56,7 +56,7 @@ const BUILD = [
   },
 ];
 
-const TOOLS = ["VS Code", "Blender", "Three.js", "GLSL shaders", "TypeScript", "React", "Next.js", "Claude Code"];
+const TOOLS = ["VS Code", "Three.js", "GLSL shaders", "TypeScript", "React", "Next.js", "Claude Code"];
 
 const h2: React.CSSProperties = {
   fontSize: "var(--text-h2)",
