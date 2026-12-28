@@ -184,9 +184,10 @@ export default function ForeshoreCaseStudy() {
         <div className="fc-inner">
           <h2 style={h2}>What a real project would add</h2>
           <p style={body}>
-            This is a self-initiated concept on a fictional site, and the stairs have not been engineered. A real scheme
-            would start from survey data, set the sun by date and location, and have specialists check the structure,
-            the stability of the slope, coastal erosion and step-free access.
+            This is a self-initiated concept, inspired by Bells Beach in Victoria. The landform is imagined, not
+            surveyed, and the stairs have not been engineered. A real scheme would start from survey data, set the sun by
+            date and location, and have specialists check the structure, the stability of the slope, coastal erosion and
+            step-free access.
           </p>
           <h3 style={{ ...h3, marginTop: "2.5rem" }}>Built with</h3>
           <ul className="fc-tools" style={{ fontSize: "var(--text-body)", lineHeight: "var(--leading-body)" }}>

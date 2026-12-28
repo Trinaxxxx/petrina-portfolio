@@ -171,7 +171,7 @@ export default function ForeshoreViewer() {
             Beach stairs, before and after
           </h1>
           <p style={{ maxWidth: "46ch", fontSize: "var(--text-body)", lineHeight: "var(--leading-body)", marginBottom: "1.5rem" }}>
-            A surf beach below a rocky headland with no easy way down, and a proposal for stairs to the sand. Look around in 3D and drag the line to compare. Self-initiated concept, fictional site.
+            A surf beach below a rocky headland with no easy way down, and a proposal for stairs to the sand. Look around in 3D and drag the line to compare. A self-initiated concept, inspired by Bells Beach in Victoria.
           </p>
           <button
             type="button"

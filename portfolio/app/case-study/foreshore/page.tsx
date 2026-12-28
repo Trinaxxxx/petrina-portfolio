@@ -8,7 +8,7 @@ import ForeshoreCaseStudy from "@/components/ForeshoreCaseStudy";
 export const metadata: Metadata = {
   alternates: { canonical: "/case-study/foreshore" },
   title: "Beach Stairs, Before and After | Petrina Kinzel",
-  description: "Compare a rocky headland above a surf beach with a proposed set of timber stairs, in 3D in a web browser.",
+  description: "Compare a rocky headland above a surf beach with a proposed set of timber stairs, in 3D in a web browser. Inspired by Bells Beach, Victoria.",
   robots: { index: false, follow: false },
 };
 
