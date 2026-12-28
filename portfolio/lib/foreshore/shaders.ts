@@ -1,6 +1,7 @@
 // Shader source shared by the foreshore scene.
 
 import * as THREE from "three";
+import { OVERLAY } from "./analysis";
 
 export const WIND = /* glsl */ `
 uniform float uT,uWind;
@@ -74,7 +75,7 @@ export const skyMaterial = (uniforms: SkyUniforms) =>
  * Open sea and surf in one mesh. aDepth is the water depth at each vertex. The
  * bed falls away evenly, so depth also says how far a wave is from the shore.
  */
-export const seaMaterial = (uniforms: SkyUniforms) =>
+export const seaMaterial = (uniforms: SkyUniforms & Record<string, THREE.IUniform>) =>
   new THREE.ShaderMaterial({
     transparent: true,
     uniforms,
@@ -89,6 +90,7 @@ export const seaMaterial = (uniforms: SkyUniforms) =>
     fragmentShader: /* glsl */ `
       varying vec3 w;varying float vDepth;uniform vec3 sunD,lo,hi,sc;uniform float uT;
       ${NOISE}
+      ${OVERLAY}
       void main(){
         vec3 v=normalize(w-cameraPosition);float D=length(w-cameraPosition),k=1./(1.+D*.02);
         vec2 p=w.xz;
@@ -113,5 +115,6 @@ export const seaMaterial = (uniforms: SkyUniforms) =>
         c=mix(c,lo,smoothstep(90.,420.,D)*.8);
         float wet=smoothstep(0.,.05,vDepth+.03*sin(uT*.5+p.x*.2));
         gl_FragColor=vec4(c,wet*mix(.62,1.,max(foam,smoothstep(.05,.7,vDepth))));${OUTPUT}
+        gl_FragColor.rgb=overlayOn(gl_FragColor.rgb,w);
       }`,
   });

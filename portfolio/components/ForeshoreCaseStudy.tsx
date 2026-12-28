@@ -33,7 +33,7 @@ const USES = [
   { heading: "Approvals", body: "Help explain a proposal alongside the drawings." },
 ];
 
-// Add a measured phone frame rate here (open the page with ?fps to read it), for example
+// Add a measured phone frame rate here (the chart button in the viewer shows it), for example
 // { value: "60 fps", label: "on iPhone 15" }. Never an estimate.
 const STATS = [{ value: "About 140 KB", label: "downloaded when you open the 3D view" }];
 

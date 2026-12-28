@@ -29,16 +29,24 @@ import {
   type Rock,
   type View,
 } from "./site";
+import { OVERLAY, analyse, type Analysis } from "./analysis";
+import { VIEWPOINTS, type OverlayId, type Viewpoint, type ViewpointId } from "./views";
 import { NOISE, WIND, roundNormals, seaMaterial, skyMaterial, sway } from "./shaders";
 
 /** One second of measured performance. Sharpness and grass are shares of the starting quality. */
-export type FrameRate = { fps: number; sharpness: number; grass: number };
+export type FrameRate = { fps: number; sharpness: number; grass: number; triangles: number; drawCalls: number };
 
 export type ForeshoreScene = {
   /** Resolves once the site is built and the first frame is drawn. */
   ready: Promise<void>;
   /** Share of the width, from the left, that shows the existing site: 0 to 1. */
   setSplit: (split: number) => void;
+  /** Flies the camera to a preset position. */
+  setViewpoint: (id: ViewpointId) => void;
+  /** Drapes a landscape overlay over the site. Resolves once it is showing. */
+  setOverlay: (id: OverlayId) => Promise<void>;
+  /** Whether a plain scroll zooms. Off, only Ctrl + scroll does, so the page can move. */
+  setWheelZooms: (on: boolean) => void;
   /** Stops rendering and frees every GPU resource. Safe to call at any time. */
   dispose: () => void;
 };
@@ -65,7 +73,14 @@ export function createForeshoreScene(
     split: initialSplit = 0,
     onContextLost,
     onFrameRate,
-  }: { split?: number; onContextLost?: () => void; onFrameRate?: (rate: FrameRate) => void } = {},
+    onMove,
+  }: {
+    split?: number;
+    onContextLost?: () => void;
+    onFrameRate?: (rate: FrameRate) => void;
+    /** Called whenever the visitor turns or zooms the camera. */
+    onMove?: () => void;
+  } = {},
 ): ForeshoreScene {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const touch = matchMedia("(pointer: coarse)").matches;
@@ -92,6 +107,7 @@ export function createForeshoreScene(
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.info.autoReset = false; // counts both halves of a compared frame
   renderer.shadowMap.autoUpdate = false; // drawn once per view, then reused
   canvas.style.cssText = "display:block;width:100%;height:100%";
   host.appendChild(canvas);
@@ -107,6 +123,10 @@ export function createForeshoreScene(
     proposed: new THREE.Group(),
   };
   scene.add(groups.existing, groups.proposed);
+  /** Planting that only the aerial view can see. */
+  const surrounds = new THREE.Group();
+  surrounds.visible = false;
+  scene.add(surrounds);
 
   // Things that need freeing but are not reachable by walking the scene.
   const disposables: { dispose: () => void }[] = [];
@@ -147,6 +167,9 @@ export function createForeshoreScene(
     uWind: { value: reducedMotion ? 0 : 1 },
     uPlan: { value: 1 }, // 0 draws the existing site, 1 the proposal
     uW: { value: 0.01 },
+    uOver: { value: 0 },
+    uTerrain: { value: null as THREE.Texture | null },
+    uPaint: { value: null as THREE.Texture | null },
   };
   const skyUniforms = {
     sunD: { value: sunDir },
@@ -208,6 +231,7 @@ export function createForeshoreScene(
         "#include <common>",
         `#include <common>
         varying vec3 vW,vSoft,vC;varying float vTip;
+        ${OVERLAY}
         ${fragDecl}`,
       );
       swap(
@@ -216,6 +240,12 @@ export function createForeshoreScene(
         `#include <color_fragment>
         diffuseColor.rgb*=vC;
         ${frag}`,
+      );
+      swap(
+        "fragmentShader",
+        "#include <dithering_fragment>",
+        `#include <dithering_fragment>
+        gl_FragColor.rgb=overlayOn(gl_FragColor.rgb,vW);`,
       );
       if (leaf) {
         swap(
@@ -269,7 +299,7 @@ export function createForeshoreScene(
   function buildSea() {
     const geometry = gridGeometry(
       gridLines(-520, 300, (x) => (x > -46 && x < 34 ? 0.9 : x > -90 && x < 60 ? 4 : 40)),
-      gridLines(-620, 0, (z) => (z > -86 ? 0.9 : z > -130 ? 4 : 40)),
+      gridLines(-620, 60, (z) => (z > 0 ? 4 : z > -86 ? 0.9 : z > -130 ? 4 : 40)),
     );
     const position = geometry.attributes.position;
     const depth = new Float32Array(position.count);
@@ -277,7 +307,7 @@ export function createForeshoreScene(
       depth[i] = -groundY(position.getX(i), position.getZ(i));
     }
     geometry.setAttribute("aDepth", new THREE.BufferAttribute(depth, 1));
-    const sea = new THREE.Mesh(geometry, seaMaterial(skyUniforms));
+    const sea = new THREE.Mesh(geometry, seaMaterial({ ...skyUniforms, ...uniforms }));
     sea.frustumCulled = false;
     scene.add(sea);
   }
@@ -315,8 +345,9 @@ export function createForeshoreScene(
 
   function buildGround() {
     const geometry = gridGeometry(
-      gridLines(-90, 130, (x) => (x > -16 && x < 18 ? 0.36 : x > -34 && x < 42 ? 0.7 : 3)),
-      gridLines(-150, 22, (z) => (z > -29 ? 0.36 : z > -84 ? 0.7 : 3)),
+      gridLines(-111, 130, (x) => (x > -16 && x < 18 ? 0.36 : x > -34 && x < 42 ? 0.7 : 3)),
+      // Past 22 m it only shows in the aerial view.
+      gridLines(-150, 100, (z) => (z > 22 ? 3 : z > -29 ? 0.36 : z > -84 ? 0.7 : 3)),
     );
     const position = geometry.attributes.position;
     const uv = geometry.attributes.uv;
@@ -750,13 +781,19 @@ export function createForeshoreScene(
       [0.32, 0.36, 0.2], [0.5, 0.42, 0.13], [0.17, 0.2, 0.05],
     ];
     type Bush = { x: number; z: number; r: number; h: number; a: number; colour: THREE.Color };
-    const scatter = (count: number, box: [number, number, number, number], small: number, large: number) => {
+    const scatter = (
+      count: number,
+      box: [number, number, number, number],
+      small: number,
+      large: number,
+      skip?: (x: number, z: number) => boolean,
+    ) => {
       const kept: Bush[] = [];
       const planted: Bush[] = [];
       for (let placed = 0, tries = 0; placed < count && tries < count * 8; tries++) {
         const x = mix(box[0], box[1], random());
         const z = mix(box[2], box[3], random());
-        if (random() > heathAt(x, z)) continue;
+        if (skip?.(x, z) || random() > heathAt(x, z)) continue;
         if (slopeAt(x, z) > 1.15) continue;
         const r = mix(small, large, random() ** 1.6) * mix(0.7, 1, smoothstep(0.5, 6, coastAt(x, z).inland));
         const stair = nearestStair(x, z);
@@ -802,6 +839,12 @@ export function createForeshoreScene(
     add(near.planted, detailed, groups.proposed);
     add([...middle.kept, ...distant.kept], simple, scene);
     add([...middle.planted, ...distant.planted], simple, groups.proposed);
+    // The rest of the headland, around the areas planted above.
+    const around = scatter(
+      touch ? 2200 : 3400, [-90, 116, -60, 96], 1.1, 2.9,
+      (x, z) => z < 15 && x > -43,
+    );
+    add([...around.kept, ...around.planted], simple, surrounds);
   }
   buildHeath();
 
@@ -814,6 +857,7 @@ export function createForeshoreScene(
     groups.proposed.visible = view === "proposed";
     uniforms.uPlan.value = view === "proposed" ? 1 : 0;
     sun.shadow.map = shadowMaps[view] ?? null;
+    if (maps && (overlay === "types" || overlay === "access")) uniforms.uPaint.value = maps.paint[overlay][view];
   }
 
   function prepareShadows(view: View) {
@@ -823,14 +867,74 @@ export function createForeshoreScene(
     shadowMaps[view] = sun.shadow.map;
   }
 
+  // ── Overlays ──────────────────────────────────────────────────────────────
+  let overlay: OverlayId = "none";
+  let analysis: Promise<Analysis | null> | undefined;
+  let maps: Analysis | null = null;
+
+  async function setOverlay(next: OverlayId) {
+    overlay = next;
+    if (next !== "none" && !maps) {
+      analysis ??= analyse(() => disposed);
+      const ready = await analysis;
+      if (!ready || disposed) return;
+      if (!maps) {
+        maps = ready;
+        track(ready.terrain);
+        for (const pair of Object.values(ready.paint)) Object.values(pair).forEach(track);
+        uniforms.uTerrain.value = ready.terrain;
+      }
+    }
+    // The visitor may have picked another one while the maps were being made.
+    uniforms.uOver.value = { none: 0, types: 1, access: 1, slope: 2, elevation: 3 }[overlay];
+  }
+
   // ── Camera controls ───────────────────────────────────────────────────────
-  // Opens at eye level on the clifftop, looking down the line of the stairs.
-  const orbit = { azimuth: -0.12, polar: 1.375, distance: 21 };
-  const lookAt = new THREE.Vector3(2.4, 11, -14.6);
+  type Pose = { azimuth: number; polar: number; distance: number; target: THREE.Vector3 };
+  /** Turns a viewpoint's eye and target into angles around the target. */
+  function poseOf({ eye, target }: Viewpoint): Pose {
+    const from = new THREE.Vector3(...eye);
+    const to = new THREE.Vector3(...target);
+    const arm = from.sub(to);
+    const distance = arm.length();
+    return { azimuth: Math.atan2(arm.x, arm.z), polar: Math.acos(arm.y / distance), distance, target: to };
+  }
+  let viewpoint = VIEWPOINTS[0];
+  let home = poseOf(viewpoint);
+  const orbit: Pose = { ...home, target: home.target.clone() };
+  const aim = new THREE.Vector3();
+  let flight: { from: Pose; began: number } | null = null;
+  let wheelZooms = false;
+
+  function setViewpoint(id: ViewpointId) {
+    viewpoint = VIEWPOINTS.find((view) => view.id === id) ?? VIEWPOINTS[0];
+    home = poseOf(viewpoint);
+    // Take the short way round, whichever way the visitor has turned.
+    const turns = Math.round((orbit.azimuth - home.azimuth) / (Math.PI * 2));
+    home.azimuth += turns * Math.PI * 2;
+    flight = { from: { ...orbit, target: orbit.target.clone() }, began: clock };
+  }
+  function fly() {
+    if (!flight) return;
+    const t = reducedMotion ? 1 : clamp((clock - flight.began) / 1.8, 0, 1);
+    const k = smoothstep(0, 1, t);
+    orbit.azimuth = mix(flight.from.azimuth, home.azimuth, k);
+    orbit.polar = mix(flight.from.polar, home.polar, k);
+    orbit.distance = mix(flight.from.distance, home.distance, k);
+    orbit.target.lerpVectors(flight.from.target, home.target, k);
+    if (t === 1) flight = null;
+  }
   const nudge = (azimuth: number, polar: number, zoom = 1) => {
-    orbit.azimuth = clamp(orbit.azimuth + azimuth, -1.25, 1.1);
-    orbit.polar = clamp(orbit.polar + polar, 0.7, 1.5);
-    orbit.distance = clamp(orbit.distance * zoom, 9, 24);
+    if (flight) {
+      // Taking hold mid-flight goes straight to the new position.
+      Object.assign(orbit, { ...home, target: orbit.target.copy(home.target) });
+      flight = null;
+    }
+    const { turn, tilt, zoom: reach } = viewpoint;
+    orbit.azimuth = clamp(orbit.azimuth + azimuth, home.azimuth - turn, home.azimuth + turn);
+    orbit.polar = clamp(orbit.polar + polar, tilt[0], tilt[1]);
+    orbit.distance = clamp(orbit.distance * zoom, home.distance * reach[0], home.distance * reach[1]);
+    onMove?.();
   };
 
   const pointers = new Map<number, [number, number]>();
@@ -857,9 +961,9 @@ export function createForeshoreScene(
     pointers.delete(e.pointerId);
     pinch = 0;
   };
-  // A plain scroll moves the page. Trackpad pinches arrive as Ctrl + scroll.
+  // Inside the page, a plain scroll moves the page. Trackpad pinches arrive as Ctrl + scroll.
   const onWheel = (e: WheelEvent) => {
-    if (!e.ctrlKey && !e.metaKey) return;
+    if (!wheelZooms && !e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     nudge(0, 0, e.deltaY > 0 ? 1.06 : 0.94);
   };
@@ -907,26 +1011,33 @@ export function createForeshoreScene(
   }
 
   function placeCamera() {
-    // A slow drift shows the scene is live. Skipped for reduced motion.
-    const drift = reducedMotion ? 0 : Math.sin(clock * 0.2) * 0.02;
-    const azimuth = orbit.azimuth + drift;
-    const across = orbit.distance * Math.sin(orbit.polar);
+    fly();
+    // A slow drift shows the scene is live. Skipped for reduced motion and the plan view.
+    const still = reducedMotion || viewpoint.id === "aerial";
+    const azimuth = orbit.azimuth + (still ? 0 : Math.sin(clock * 0.2) * 0.02);
+    // On portrait screens the plan view stands further back, and shifts to keep the stairs above the buttons.
+    const back = viewpoint.id === "aerial" ? clamp(1.25 / camera.aspect, 1, 1.45) : 1;
+    const distance = orbit.distance * back;
+    aim.copy(orbit.target).setZ(orbit.target.z + (back - 1) * 36);
+    const across = distance * Math.sin(orbit.polar);
     camera.position.set(
-      lookAt.x + across * Math.sin(azimuth),
-      lookAt.y + orbit.distance * Math.cos(orbit.polar),
-      lookAt.z + across * Math.cos(azimuth),
+      aim.x + across * Math.sin(azimuth),
+      aim.y + distance * Math.cos(orbit.polar),
+      aim.z + across * Math.cos(azimuth),
     );
     camera.position.y = Math.max(
       camera.position.y,
       groundY(camera.position.x, camera.position.z) + 1.5,
     );
-    camera.lookAt(lookAt);
+    camera.lookAt(aim);
     sky.position.copy(camera.position);
   }
 
   function draw() {
+    renderer.info.reset();
     placeCamera();
 
+    surrounds.visible = camera.position.y > 30;
     for (const tile of tiles) {
       const close = camera.position.distanceTo(tile.centre) < 8;
       tile.near.visible = close;
@@ -958,7 +1069,13 @@ export function createForeshoreScene(
     const elapsed = now - rate.since;
     if (elapsed < 1000) return;
     const fps = (rate.frames * 1000) / elapsed;
-    onFrameRate?.({ fps, sharpness: quality.pixelRatio / startRatio, grass: quality.blades / MAX_BLADES });
+    onFrameRate?.({
+      fps,
+      sharpness: quality.pixelRatio / startRatio,
+      grass: quality.blades / MAX_BLADES,
+      triangles: renderer.info.render.triangles,
+      drawCalls: renderer.info.render.calls,
+    });
     rate.since = now;
     rate.frames = 0;
     rate.slow = fps < 28 ? rate.slow + 1 : 0;
@@ -1053,5 +1170,9 @@ export function createForeshoreScene(
     split = clamp(value, 0, 1);
   };
 
-  return { ready, setSplit, dispose };
+  const setWheelZooms = (on: boolean) => {
+    wheelZooms = on;
+  };
+
+  return { ready, setSplit, setViewpoint, setOverlay, setWheelZooms, dispose };
 }

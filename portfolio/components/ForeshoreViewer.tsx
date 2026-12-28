@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import type { ForeshoreScene, FrameRate } from "@/lib/foreshore/scene";
+import { OVERLAYS, VIEWPOINTS, type OverlayId, type ViewpointId } from "@/lib/foreshore/views";
 
 type Phase = "idle" | "loading" | "live" | "error";
 
@@ -20,42 +21,116 @@ const chip: React.CSSProperties = {
 };
 
 
-/** Shown only with ?fps in the address. Averages the last ten seconds. */
-function FrameRateCounter({ rates }: { rates: FrameRate[] }) {
-  const now = rates[rates.length - 1];
-  const average = rates.reduce((sum, rate) => sum + rate.fps, 0) / rates.length;
+const group: React.CSSProperties = { ...chip, padding: "4px", display: "flex", gap: "2px", pointerEvents: "auto" };
+
+const iconButton: React.CSSProperties = {
+  ...chip,
+  width: "44px",
+  height: "44px",
+  padding: 0,
+  border: 0,
+  display: "grid",
+  placeItems: "center",
+  color: "var(--pk-text)",
+  cursor: "pointer",
+  pointerEvents: "auto",
+};
+
+function Icon({ path }: { path: string }) {
   return (
-    <p
-      style={{
-        ...chip,
-        position: "absolute",
-        zIndex: 1,
-        top: "4.5rem",
-        left: "clamp(1rem, 3vw, 2rem)",
-        pointerEvents: "none",
-        fontSize: "var(--text-meta)",
-        lineHeight: 1.6,
-        fontVariantNumeric: "tabular-nums",
-      }}
-    >
-      {Math.round(now.fps)} fps now
-      <br />
-      {Math.round(average)} fps average, last {rates.length} s
-      <br />
-      Sharpness {Math.round(now.sharpness * 100)}%, grass {Math.round(now.grass * 100)}%
-    </p>
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={path} />
+    </svg>
   );
 }
 
+function Choice({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      className="fv-choice tap-target"
+      aria-pressed={active}
+      onClick={onClick}
+      style={{
+        border: 0,
+        borderRadius: "2px",
+        cursor: "pointer",
+        background: active ? "var(--pk-copper)" : "transparent",
+        color: active ? "var(--pk-bg)" : "var(--pk-text)",
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Live performance figures. The average covers the last ten seconds. */
+function Performance({ rates }: { rates: FrameRate[] }) {
+  const now = rates[rates.length - 1];
+  if (!now) return <p>Measuring…</p>;
+  const average = rates.reduce((sum, rate) => sum + rate.fps, 0) / rates.length;
+  const rows = [
+    ["Frames per second", Math.round(now.fps)],
+    [`Average, last ${rates.length} s`, Math.round(average)],
+    ["Sharpness", `${Math.round(now.sharpness * 100)}%`],
+    ["Grass", `${Math.round(now.grass * 100)}%`],
+    ["Triangles", now.triangles.toLocaleString("en-AU")],
+    ["Draw calls", now.drawCalls],
+  ];
+  return (
+    <dl style={{ display: "grid", gridTemplateColumns: "auto auto", gap: "0.2rem 1.25rem", margin: 0, lineHeight: 1.5 }}>
+      {rows.map(([label, value]) => (
+        <div key={label} style={{ display: "contents" }}>
+          <dt>{label}</dt>
+          <dd style={{ margin: 0, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Makes everything on the page except `keep` unreachable. Returns an undo. */
+function isolate(keep: HTMLElement) {
+  const quieted: HTMLElement[] = [];
+  for (let el: HTMLElement = keep; el.parentElement && el !== document.body; el = el.parentElement) {
+    for (const sibling of el.parentElement.children) {
+      if (sibling === el || !(sibling instanceof HTMLElement) || sibling.inert) continue;
+      sibling.inert = true;
+      quieted.push(sibling);
+    }
+  }
+  const root = document.documentElement;
+  const { overflow } = root.style;
+  root.style.overflow = "hidden";
+  return () => {
+    root.style.overflow = overflow;
+    quieted.forEach((el) => (el.inert = false));
+  };
+}
+
+const onTouchDevice = () => matchMedia("(pointer: coarse)").matches;
+
 // 3D viewer that fills the screen below the 60px nav, less a strip that shows the page continues. The page
 // opens on a still image; the 3D scene is only downloaded when the visitor asks for it.
-// A plain scroll or vertical swipe always moves the page, so the viewer never traps the visitor.
+//
+// On phones and tablets the scene only ever runs full screen with the page locked behind it, so a swipe can
+// never scroll out of it. It covers the page itself instead of using the browser's own full screen, which
+// iPhones do not offer and iPads leave on a downward swipe. With a mouse it runs in the page, where a plain
+// scroll moves the page, and full screen is a button.
 export default function ForeshoreViewer() {
+  const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  const startRef = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [attempt, setAttempt] = useState(0);
   const [split, setSplit] = useState(0.5);
   const [rates, setRates] = useState<FrameRate[]>([]);
+  const [full, setFull] = useState(false);
+  const [viewpoint, setViewpoint] = useState<ViewpointId>("clifftop");
+  const [overlay, setOverlay] = useState<OverlayId>("none");
+  const [preparing, setPreparing] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [moved, setMoved] = useState(false);
   const sceneRef = useRef<ForeshoreScene | null>(null);
   const slideRef = useRef(0);
 
@@ -75,12 +150,11 @@ export default function ForeshoreViewer() {
     (async () => {
       const { createForeshoreScene } = await import("@/lib/foreshore/scene");
       if (cancelled) return;
-      // Adding ?fps to the address shows a frame rate counter, for testing on real devices.
-      const measure = new URLSearchParams(window.location.search).has("fps");
       scene = createForeshoreScene(host, {
         split: 0.5,
         onContextLost: () => fail(),
-        onFrameRate: measure ? (rate) => setRates((last) => [...last.slice(-9), rate]) : undefined,
+        onFrameRate: (rate) => setRates((last) => [...last.slice(-9), rate]),
+        onMove: () => setMoved(true),
       });
       await scene.ready;
       if (cancelled) return;
@@ -98,11 +172,67 @@ export default function ForeshoreViewer() {
     };
   }, [attempt]);
 
+  const live = phase === "live";
+
+  // While full screen, the page behind is locked, and the Back button or Escape closes the viewer.
+  useEffect(() => {
+    if (!full) return;
+    const release = isolate(rootRef.current!);
+    const close = () => {
+      setFull(false);
+      if (!onTouchDevice()) return;
+      // Touch devices never run the scene inside the page, so this frees it.
+      setAttempt(0);
+      setPhase("idle");
+      requestAnimationFrame(() => startRef.current?.focus({ preventScroll: true }));
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") window.history.back();
+    };
+    window.addEventListener("popstate", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      release();
+      window.removeEventListener("popstate", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [full]);
+
+  useEffect(() => {
+    if (live) sceneRef.current?.setWheelZooms(full);
+  }, [live, full]);
+
+  const enterFull = () => {
+    if (full) return;
+    window.history.pushState(null, "");
+    setFull(true);
+  };
+  const leaveFull = () => window.history.back();
+
   const start = () => {
+    setRates([]);
+    setViewpoint("clifftop");
+    setOverlay("none");
+    setPreparing(false);
+    setMoved(false);
     setPhase("loading");
     setAttempt((n) => n + 1);
+    if (onTouchDevice()) enterFull();
   };
-  const live = phase === "live";
+
+  const chooseOverlay = async (id: OverlayId) => {
+    setOverlay(id);
+    setPreparing(id !== "none");
+    await sceneRef.current?.setOverlay(id);
+    setPreparing(false);
+  };
+  const chooseViewpoint = (id: ViewpointId) => {
+    setViewpoint(id);
+    sceneRef.current?.setViewpoint(id);
+    // Overlays are read from above, so they belong to the aerial view.
+    if (id !== "aerial" && overlay !== "none") chooseOverlay("none");
+  };
+  const { key: legend, note } = OVERLAYS.find((item) => item.id === overlay)!;
 
   const moveTo = (value: number) => {
     const next = Math.max(0, Math.min(1, value));
@@ -140,22 +270,33 @@ export default function ForeshoreViewer() {
   };
 
   return (
-    <section className="fv-root" style={{ position: "relative", overflow: "hidden", background: "var(--pk-bg)" }}>
+    <section className="fv-frame" style={{ background: "var(--pk-bg)" }}>
       <style>{`
-        .fv-root { height: calc(100vh - 60px - 4.5rem); height: calc(100svh - 60px - 4.5rem); min-height: 420px; }
-        .fv-stage { cursor: grab; touch-action: pan-y; }
+        .fv-frame { height: calc(100vh - 60px - 4.5rem); height: calc(100svh - 60px - 4.5rem); min-height: 420px; }
+        .fv-root { position: relative; height: 100%; overflow: hidden; background: var(--pk-bg); }
+        .fv-full { position: fixed; inset: 0; z-index: 1000; height: auto; overscroll-behavior: none; }
+        .fv-full, .fv-full * { touch-action: none !important; }
+        .fv-stage { cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
         .fv-stage:active { cursor: grabbing; }
         .fv-stage:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: -4px; }
         .fv-cover { transition: opacity var(--dur-slow) var(--ease-out-quart), visibility var(--dur-slow); }
         .fv-scrim { background: linear-gradient(to top, rgba(16,20,30,0.94) 0%, rgba(16,20,30,0.72) 32%, rgba(16,20,30,0) 68%); }
         .fv-handle { cursor: ew-resize; touch-action: none; }
-        .fv-handle:focus-visible, .fv-view:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: 3px; }
-        .fv-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; justify-items: start; gap: 0.5rem; }
+        .fv-handle:focus-visible, .fv-choice:focus-visible, .fv-icon:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: 3px; }
+        .fv-choice { padding: 0.6rem 0.9rem; white-space: nowrap; }
+        .fv-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 0.5rem; }
+        .fv-wide { flex-basis: 100%; display: flex; justify-content: center; }
+        .fv-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 1rem; list-style: none; padding: 0; margin: 0; }
         @media (max-width: 760px) {
           /* The text stacks taller here, so the shade has to reach further up. */
           .fv-scrim { background: linear-gradient(to top, rgba(16,20,30,0.95) 0%, rgba(16,20,30,0.82) 50%, rgba(16,20,30,0.6) 74%, rgba(16,20,30,0) 100%); }
-          .fv-bar { grid-template-columns: 1fr; justify-items: center; }
-          .fv-views { grid-row: 1; }
+          .fv-choice { padding: 0.6rem 0.55rem; }
+        }
+        /* Phones on their side: the legend moves to the left edge, clear of the site and the divider handle. */
+        @media (pointer: coarse) and (max-height: 480px) {
+          .fv-key { position: fixed; top: 3.5rem; left: 4.25rem; }
+          .fv-legend { flex-direction: column; }
+          .fv-key p { max-width: 14ch; }
         }
         .fv-touch { display: none; }
         @media (pointer: coarse) {
@@ -165,6 +306,7 @@ export default function ForeshoreViewer() {
         @media (prefers-reduced-motion: reduce) { .fv-cover { transition: none; } }
       `}</style>
 
+      <div ref={rootRef} className={full ? "fv-root fv-full" : "fv-root"} {...(full && { role: "dialog", "aria-modal": true, "aria-label": "3D viewer" })}>
       <div
         ref={hostRef}
         className="fv-stage"
@@ -208,6 +350,7 @@ export default function ForeshoreViewer() {
             A coastal slope before and after a new timber stair. Drag the line to compare, or look around in 3D. A self-initiated concept inspired by Bells Beach, Victoria.
           </p>
           <button
+            ref={startRef}
             type="button"
             onClick={start}
             disabled={phase === "loading"}
@@ -231,8 +374,6 @@ export default function ForeshoreViewer() {
         </div>
       </div>
 
-      {live && rates.length > 0 && <FrameRateCounter rates={rates} />}
-
       {live && (
         <>
           {VIEWS.filter((view) => view.split !== 0.5).map((view) => {
@@ -245,7 +386,7 @@ export default function ForeshoreViewer() {
                   ...chip,
                   position: "absolute",
                   top: "1rem",
-                  [onLeft ? "left" : "right"]: "clamp(1rem, 3vw, 2rem)",
+                  [onLeft ? "left" : "right"]: onLeft ? "clamp(1rem, 3vw, 2rem)" : "calc(clamp(1rem, 3vw, 2rem) + 52px)",
                   fontSize: "var(--text-meta)",
                   pointerEvents: "none",
                   opacity: (onLeft ? split : 1 - split) > 0.3 ? 1 : 0,
@@ -318,42 +459,111 @@ export default function ForeshoreViewer() {
               fontSize: "var(--text-meta)",
             }}
           >
-            <p className="fv-hint" style={chip}>
-              <span className="fv-mouse">Drag to look, Ctrl + scroll to zoom</span>
-              <span className="fv-touch">Swipe to look, pinch to zoom</span>
-            </p>
-            <div
-              className="fv-views"
-              role="group"
-              aria-label="Choose a view"
-              style={{ ...chip, padding: "4px", display: "flex", gap: "4px", pointerEvents: "auto" }}
-            >
-              {VIEWS.map((view) => {
-                const active = Math.abs(split - view.split) < 0.02;
-                return (
-                  <button
-                    key={view.label}
-                    type="button"
-                    className="fv-view tap-target"
-                    aria-pressed={active}
-                    onClick={() => slideTo(view.split)}
-                    style={{
-                      border: 0,
-                      borderRadius: "2px",
-                      padding: "0.6rem 1rem",
-                      cursor: "pointer",
-                      background: active ? "var(--pk-copper)" : "transparent",
-                      color: active ? "var(--pk-bg)" : "var(--pk-text)",
-                    }}
-                  >
-                    {view.label}
-                  </button>
-                );
-              })}
+            {!moved && overlay === "none" && (
+              <div className="fv-wide">
+                <p style={chip}>
+                  <span className="fv-mouse">{full ? "Drag to look, scroll to zoom" : "Drag to look, Ctrl + scroll to zoom"}</span>
+                  <span className="fv-touch">Swipe to look, pinch to zoom</span>
+                </p>
+              </div>
+            )}
+            {overlay !== "none" && (
+              <div className="fv-wide fv-key">
+                <div role="status" style={{ ...chip, maxWidth: "46rem", textAlign: "center", lineHeight: 1.5 }}>
+                  {preparing ? (
+                    "Measuring the site…"
+                  ) : (
+                    <>
+                      <ul className="fv-legend">
+                        {legend.map((item) => (
+                          <li key={item.label} style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                            <span
+                              aria-hidden="true"
+                              style={{ width: "12px", height: "12px", borderRadius: "2px", background: item.colour, boxShadow: "0 0 0 1px rgba(247,239,237,0.35)" }}
+                            />
+                            {item.label}
+                          </li>
+                        ))}
+                      </ul>
+                      {note && <p>{note}</p>}
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            {viewpoint === "aerial" && (
+              <div className="fv-wide">
+                <div role="group" aria-label="Landscape overlay" style={group}>
+                  {OVERLAYS.map((item) => (
+                    <Choice key={item.id} active={overlay === item.id} onClick={() => chooseOverlay(item.id)}>
+                      {item.label}
+                    </Choice>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div role="group" aria-label="Camera position" style={group}>
+              {VIEWPOINTS.map((view) => (
+                <Choice key={view.id} active={viewpoint === view.id} onClick={() => chooseViewpoint(view.id)}>
+                  {view.label}
+                </Choice>
+              ))}
+            </div>
+            <div role="group" aria-label="Existing or proposed" style={group}>
+              {VIEWS.map((view) => (
+                <Choice key={view.label} active={Math.abs(split - view.split) < 0.02} onClick={() => slideTo(view.split)}>
+                  {view.label}
+                </Choice>
+              ))}
             </div>
           </div>
         </>
       )}
+
+      {(live || full) && (
+        <div
+          style={{
+            position: "absolute",
+            top: "0.75rem",
+            right: "clamp(1rem, 3vw, 2rem)",
+            display: "grid",
+            justifyItems: "end",
+            gap: "0.5rem",
+            pointerEvents: "none",
+            fontSize: "var(--text-meta)",
+          }}
+        >
+          <button
+            type="button"
+            className="fv-icon"
+            aria-label={full ? "Close full screen" : "Open full screen"}
+            title={full ? "Close full screen" : "Open full screen"}
+            onClick={full ? leaveFull : enterFull}
+            style={iconButton}
+          >
+            <Icon path={full ? "M3 3l12 12M15 3 3 15" : "M2 6.5V2h4.5M11.5 2H16v4.5M16 11.5V16h-4.5M6.5 16H2v-4.5"} />
+          </button>
+          {live && (
+            <button
+              type="button"
+              className="fv-icon"
+              aria-label="Performance figures"
+              title="Performance figures"
+              aria-expanded={showStats}
+              onClick={() => setShowStats((on) => !on)}
+              style={iconButton}
+            >
+              <Icon path="M2 16V9M6.7 16V4M11.3 16v-5M16 16V2" />
+            </button>
+          )}
+          {live && showStats && (
+            <div style={chip}>
+              <Performance rates={rates} />
+            </div>
+          )}
+        </div>
+      )}
+      </div>
     </section>
   );
 }
