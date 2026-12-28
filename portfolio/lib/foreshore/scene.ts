@@ -987,7 +987,9 @@ export function createForeshoreScene(
     pointers.delete(e.pointerId);
     pinch = 0;
   };
+  // A plain scroll moves the page. Trackpad pinches arrive as Ctrl + scroll.
   const onWheel = (e: WheelEvent) => {
+    if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     nudge(0, 0, e.deltaY > 0 ? 1.06 : 0.94);
   };

@@ -43,8 +43,9 @@ const chip: React.CSSProperties = {
 };
 const linkStyle: React.CSSProperties = { color: "var(--pk-copper)", textUnderlineOffset: "3px" };
 
-// 3D viewer that fills the screen below the 60px nav. The page opens on a still image; Three.js and the
-// models are only downloaded when the visitor asks for them.
+// 3D viewer that fills the screen below the 60px nav, less a strip that shows the page continues. The page
+// opens on a still image; Three.js and the models are only downloaded when the visitor asks for them.
+// A plain scroll or vertical swipe always moves the page, so the viewer never traps the visitor.
 export default function ForeshoreViewer() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -130,8 +131,8 @@ export default function ForeshoreViewer() {
   return (
     <section className="fv-root" style={{ position: "relative", overflow: "hidden", background: "var(--pk-bg)" }}>
       <style>{`
-        .fv-root { height: calc(100vh - 60px); height: calc(100svh - 60px); min-height: 420px; }
-        .fv-stage { cursor: grab; touch-action: none; }
+        .fv-root { height: calc(100vh - 60px - 4.5rem); height: calc(100svh - 60px - 4.5rem); min-height: 420px; }
+        .fv-stage { cursor: grab; touch-action: pan-y; }
         .fv-stage:active { cursor: grabbing; }
         .fv-stage:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: -4px; }
         .fv-cover { transition: opacity var(--dur-slow) var(--ease-out-quart), visibility var(--dur-slow); }
@@ -306,8 +307,8 @@ export default function ForeshoreViewer() {
             }}
           >
             <p className="fv-hint" style={{ ...chip, justifySelf: "start" }}>
-              <span className="fv-mouse">Drag to look around, scroll to zoom</span>
-              <span className="fv-touch">Drag to look, pinch to zoom</span>
+              <span className="fv-mouse">Drag to look, Ctrl + scroll to zoom</span>
+              <span className="fv-touch">Swipe to look, pinch to zoom</span>
             </p>
             <div
               className="fv-views"
