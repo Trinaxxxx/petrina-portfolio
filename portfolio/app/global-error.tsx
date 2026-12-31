@@ -16,10 +16,8 @@ const ASH = "#b9d0c7";
 
 export default function GlobalError({
   error,
-  reset,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
 }) {
   useEffect(() => {
     console.error(error);
@@ -52,7 +50,7 @@ export default function GlobalError({
               margin: 0,
             }}
           >
-            Something broke
+            Site error
           </p>
 
           <h1
@@ -66,7 +64,7 @@ export default function GlobalError({
               color: PARCHMENT,
             }}
           >
-            The page couldn&rsquo;t load.
+            Oops, fell into a rabbit hole
           </h1>
 
           <p
@@ -78,8 +76,8 @@ export default function GlobalError({
               margin: 0,
             }}
           >
-            An unexpected error stopped the page from rendering. Retrying usually
-            clears it; if not, come back in a moment.
+            Something broke before the site could load. Try again, and if it
+            still won&rsquo;t load, come back in a moment.
           </p>
 
           {error.digest && (
@@ -98,7 +96,7 @@ export default function GlobalError({
           )}
 
           <button
-            onClick={reset}
+            onClick={() => window.location.reload()}
             style={{
               background: PARCHMENT,
               color: INK,
