@@ -25,6 +25,7 @@ type Project = {
   media: MediaItem[];
   mediaLayout?: "tall-right" | "fill-grid";
   caseStudy?: string;
+  caseStudyLabel?: string;
   link?: { label: string; href: string };
   hidden?: boolean;
 };
@@ -124,6 +125,38 @@ const projects: Project[] = [
   },
   {
     num: "04",
+    title: "Beach Stairs: Before and After in 3D",
+    tags: ["Concept", "Web 3D", "Landscape"],
+    featured: false,
+    goal: "Plans can be hard to picture. Let a community see a coastal site before and after new stairs, from one link.",
+    role: "Self-initiated concept: the idea, the brief and the design direction. Built with Claude Code.",
+    results: [
+      ["Platform", "Web browser"],
+      ["3D download", "About 150 KB"],
+      ["Site maps", "Slope · Height · Access"],
+      ["Studies", "Planting · Sun"],
+    ],
+    decisions: [
+      "Shorter flights with more places to rest, after a review of the first stairs",
+      "The same footpath in both versions, so only the proposal changes",
+      "A close aerial view of the ground the stairs affect",
+    ],
+    outcome: "A before and after anyone can open and explore, with nothing to install.",
+    // Three rows, each a before and after pair.
+    media: [
+      { src: "/projects/foreshore-stairs-v3-existing.webp", alt: "Before, a grassy slope and boulders above the beach" },
+      { src: "/projects/foreshore-stairs-v3-proposed.webp", alt: "After, timber stairs running down to the sand" },
+      { src: "/projects/foreshore-path-existing.webp", alt: "Before, the clifftop footpath running past an open slope" },
+      { src: "/projects/foreshore-path-proposed.webp", alt: "After, a paved area with a seat, signs and the top of the stairs" },
+      { src: "/projects/foreshore-growth-year-1.webp", alt: "New coastal planting, one year after planting" },
+      { src: "/projects/foreshore-growth-year-15.webp", alt: "New coastal planting, fifteen years after planting" },
+    ],
+    mediaLayout: "fill-grid",
+    caseStudy: "/case-study/foreshore",
+    caseStudyLabel: "Explore it in 3D",
+  },
+  {
+    num: "05",
     title: "PolyMind: Readiness Checks for 3D & BIM Models",
     tags: ["Flagship", "Grounded AI", "React / R3F", "Solo Build"],
     featured: false,
@@ -703,7 +736,7 @@ export default function Projects() {
                       letterSpacing: "0.06em",
                     }}
                   >
-                    Read the breakdown <span className="pk-arrow-glyph" aria-hidden="true">→</span>
+                    {p.caseStudyLabel ?? "Read the breakdown"} <span className="pk-arrow-glyph" aria-hidden="true">→</span>
                   </a>
                 )}
                 {p.link && (
