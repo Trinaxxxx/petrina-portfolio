@@ -3,15 +3,32 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import type { ForeshoreScene, FrameRate } from "@/lib/foreshore/scene";
-import { OVERLAYS, VIEWPOINTS, type OverlayId, type ViewpointId } from "@/lib/foreshore/views";
+import { MAX_PLACES, OVERLAYS, VIEWPOINTS, type OverlayId, type PlacesOnScreen, type ViewpointId } from "@/lib/foreshore/views";
+import { DATES, FIRST_SUN, YEARS, clockTime, daylight, type SunAt, type Year } from "@/lib/foreshore/studies";
 
 type Phase = "idle" | "loading" | "live" | "error";
+
+const SLOW_AFTER = 8_000; // ms before saying the connection looks slow
+
+const MESSAGES = {
+  slow: "Still loading. This can take a minute on a slow connection.",
+  network: "The 3D scene didn't finish loading. Check your connection and try again.",
+  unsupported: "This browser can't show 3D scenes. Try the latest Chrome, Edge, Firefox or Safari.",
+  stopped: "The 3D view stopped, which can happen when a device runs low on graphics memory.",
+};
+type Message = keyof typeof MESSAGES;
 
 // Share of the width that shows the existing site.
 const VIEWS = [
   { label: "Existing", split: 1 },
   { label: "Compare", split: 0.5 },
   { label: "Proposed", split: 0 },
+];
+
+type Study = "growth" | "sun";
+const STUDIES: { id: Study; label: string }[] = [
+  { id: "growth", label: "Growth" },
+  { id: "sun", label: "Sun" },
 ];
 
 const chip: React.CSSProperties = {
@@ -64,6 +81,45 @@ function Choice({ active, onClick, children }: { active: boolean; onClick: () =>
   );
 }
 
+/** Date and time of day. The slider covers the hours when the sun is clear of the horizon. */
+function SunControls({ sun, onChange }: { sun: SunAt; onChange: (sun: SunAt) => void }) {
+  const { sunrise, sunset, first, last } = daylight(sun.date);
+  return (
+    <>
+      <div role="group" aria-label="Date" className="fv-row">
+        {DATES.map(({ id, label }) => (
+          <Choice
+            key={id}
+            active={sun.date === id}
+            onClick={() => {
+              const day = daylight(id);
+              onChange({ date: id, hour: Math.max(day.first, Math.min(day.last, sun.hour)) });
+            }}
+          >
+            {label}
+          </Choice>
+        ))}
+      </div>
+      <label className="fv-time">
+        <span style={{ minWidth: "5.2em", fontVariantNumeric: "tabular-nums" }}>{clockTime(sun.hour)}</span>
+        <input
+          type="range"
+          aria-label="Time of day"
+          aria-valuetext={clockTime(sun.hour)}
+          min={first}
+          max={last}
+          step={0.25}
+          value={sun.hour}
+          onChange={(e) => onChange({ ...sun, hour: Number(e.target.value) })}
+        />
+      </label>
+      <p className="fv-note">
+        Sun at Bells Beach. Sunrise {clockTime(sunrise)}, sunset {clockTime(sunset)}.
+      </p>
+    </>
+  );
+}
+
 /** Live performance figures. The average covers the last ten seconds. */
 function Performance({ rates }: { rates: FrameRate[] }) {
   const now = rates[rates.length - 1];
@@ -87,6 +143,37 @@ function Performance({ rates }: { rates: FrameRate[] }) {
       ))}
     </dl>
   );
+}
+
+const GAP = 16; // pixels from a label's dot to its words
+
+/** Moves the aerial labels, and hides the words of any that would cover an earlier one. */
+function placeLabels(box: HTMLElement | null, places: PlacesOnScreen) {
+  if (!box) return;
+  const labels = [...box.children].map((dot) => ({ dot: dot as HTMLElement, words: dot.firstElementChild as HTMLElement }));
+  labels.forEach(({ words }, i) => {
+    const text = places[i]?.text;
+    if (text && words.textContent !== text) words.textContent = text;
+  });
+  // All measuring comes before all moving, so the browser only lays the page out once.
+  const { clientWidth: width, clientHeight: height } = box;
+  const sizes = labels.map(({ words }) => [words.offsetWidth, words.offsetHeight]);
+  const taken: { x: number; y: number; w: number; h: number }[] = [];
+  labels.forEach(({ dot, words }, i) => {
+    const at = places[i];
+    dot.style.visibility = at ? "inherit" : "hidden";
+    if (!at) return;
+    const [w, h] = sizes[i];
+    const [x, y] = [at.across * width, at.down * height];
+    // Near the right edge, the words go on the other side of the dot.
+    const flip = at.across > 0.5 && x + GAP + w + 4 > width;
+    const area = { x: flip ? x - GAP - w : x + GAP, y: y - h / 2, w, h };
+    const clash = taken.some((other) => area.x < other.x + other.w && other.x < area.x + w && area.y < other.y + other.h && other.y < area.y + h);
+    if (!clash) taken.push(area);
+    words.style.visibility = clash ? "hidden" : "inherit";
+    dot.classList.toggle("fv-flip", flip);
+    Object.assign(dot.style, { left: `${x}px`, top: `${y}px` });
+  });
 }
 
 /** Makes everything on the page except `keep` unreachable. Returns an undo. */
@@ -123,19 +210,25 @@ const onTouchDevice = () => matchMedia("(pointer: coarse)").matches;
 export default function ForeshoreViewer() {
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  const placesRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<Phase>("idle");
+  const [message, setMessage] = useState<Message | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [split, setSplit] = useState(0.5);
   const [rates, setRates] = useState<FrameRate[]>([]);
   const [full, setFull] = useState(false);
   const [viewpoint, setViewpoint] = useState<ViewpointId>("clifftop");
   const [overlay, setOverlay] = useState<OverlayId>("none");
+  const [study, setStudy] = useState<Study | null>(null);
+  const [year, setYear] = useState<Year>(15);
+  const [sun, setSun] = useState<SunAt>(FIRST_SUN);
   const [preparing, setPreparing] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [moved, setMoved] = useState(false);
   const sceneRef = useRef<ForeshoreScene | null>(null);
   const slideRef = useRef(0);
+  const leavingRef = useRef(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -143,32 +236,49 @@ export default function ForeshoreViewer() {
     let cancelled = false;
     let scene: ForeshoreScene | undefined;
 
-    const fail = (error?: unknown) => {
+    const fail = (reason: Message, error?: unknown) => {
       if (cancelled) return;
+      cancelled = true;
+      clearTimeout(slow);
+      cancelAnimationFrame(slideRef.current);
       if (error) console.error(error);
+      sceneRef.current = null;
       scene?.dispose();
+      // Setup can fail before there is a scene to dispose of.
+      host.replaceChildren();
+      setMessage(reason);
       setPhase("error");
     };
+    const slow = setTimeout(() => setMessage("slow"), SLOW_AFTER);
 
     (async () => {
-      const { createForeshoreScene } = await import("@/lib/foreshore/scene");
-      if (cancelled) return;
-      scene = createForeshoreScene(host, {
+      // A stalled download gives up by itself: see chunkLoadTimeout in next.config.ts.
+      const code = await import("@/lib/foreshore/scene").catch((error: unknown) => fail("network", error));
+      if (!code || cancelled) return;
+      scene = code.createForeshoreScene(host, {
         split: 0.5,
-        onContextLost: () => fail(),
+        onFailure: (error) => fail("stopped", error),
         onFrameRate: (rate) => setRates((last) => [...last.slice(-9), rate]),
         onMove: () => setMoved(true),
+        // Written straight to the page, because this runs on every frame of a drag.
+        onPlaces: (places) => placeLabels(placesRef.current, places),
       });
       await scene.ready;
       if (cancelled) return;
+      clearTimeout(slow);
+      setMessage(null);
       sceneRef.current = scene;
       setSplit(0.5);
       setPhase("live");
       host.focus({ preventScroll: true });
-    })().catch(fail);
+    })().catch((error: unknown) => {
+      const unsupported = error instanceof Error && error.name === "UnsupportedError";
+      fail(unsupported ? "unsupported" : "stopped", error);
+    });
 
     return () => {
       cancelled = true;
+      clearTimeout(slow);
       cancelAnimationFrame(slideRef.current);
       sceneRef.current = null;
       scene?.dispose();
@@ -176,6 +286,13 @@ export default function ForeshoreViewer() {
   }, [attempt]);
 
   const live = phase === "live";
+
+  // Going back twice, from a held Escape key or a double click, would leave the page.
+  const leaveFull = () => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    window.history.back();
+  };
 
   // While full screen, the page behind is locked, and the Back button or Escape closes the viewer.
   useEffect(() => {
@@ -187,10 +304,11 @@ export default function ForeshoreViewer() {
       // Touch devices never run the scene inside the page, so this frees it.
       setAttempt(0);
       setPhase("idle");
+      setMessage(null);
       requestAnimationFrame(() => startRef.current?.focus({ preventScroll: true }));
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") window.history.back();
+      if (e.key === "Escape") leaveFull();
     };
     window.addEventListener("popstate", close);
     window.addEventListener("keydown", onKey);
@@ -207,26 +325,53 @@ export default function ForeshoreViewer() {
 
   const enterFull = () => {
     if (full) return;
+    leavingRef.current = false;
     window.history.pushState(null, "");
     setFull(true);
   };
-  const leaveFull = () => window.history.back();
 
   const start = () => {
     setRates([]);
     setViewpoint("clifftop");
     setOverlay("none");
+    setStudy(null);
     setPreparing(false);
     setMoved(false);
+    setMessage(null);
     setPhase("loading");
     setAttempt((n) => n + 1);
     if (onTouchDevice()) enterFull();
   };
 
+  const chooseYear = (next: Year) => {
+    setYear(next);
+    sceneRef.current?.setYear(next);
+  };
+  const chooseSun = (next: SunAt) => {
+    setSun(next);
+    sceneRef.current?.setSun(next);
+  };
+  // One at a time, and closing one puts the scene back to full growth in evening light.
+  const chooseStudy = (next: Study | null) => {
+    setStudy(next);
+    if (next && overlay !== "none") chooseOverlay("none");
+    chooseYear(next === "growth" ? 1 : 15);
+    if (next === "sun") chooseSun(sun);
+    else sceneRef.current?.setSun(null);
+    if (next === "growth" && split > 0.5) slideTo(0); // the new plants are only in the proposal
+  };
+
   const chooseOverlay = async (id: OverlayId) => {
+    if (id !== "none" && study) chooseStudy(null);
     setOverlay(id);
     setPreparing(id !== "none");
-    await sceneRef.current?.setOverlay(id);
+    try {
+      await sceneRef.current?.setOverlay(id);
+    } catch (error) {
+      console.error(error);
+      setOverlay("none");
+      sceneRef.current?.setOverlay("none");
+    }
     setPreparing(false);
   };
   const chooseViewpoint = (id: ViewpointId) => {
@@ -284,11 +429,19 @@ export default function ForeshoreViewer() {
         .fv-stage:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: -4px; }
         .fv-cover { transition: opacity var(--dur-slow) var(--ease-out-quart), visibility var(--dur-slow); }
         .fv-scrim { background: linear-gradient(to top, rgba(16,20,30,0.94) 0%, rgba(16,20,30,0.72) 32%, rgba(16,20,30,0) 68%); }
-        .fv-handle { cursor: ew-resize; touch-action: none; }
+        .fv-handle { top: 50%; cursor: ew-resize; touch-action: none; }
+        /* Clear of the taller stack of controls on an upright phone. */
+        @media (max-width: 760px) and (orientation: portrait) { .fv-full .fv-handle { top: 40%; } }
         .fv-handle:focus-visible, .fv-choice:focus-visible, .fv-icon:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: 3px; }
         .fv-choice { padding: 0.6rem 0.9rem; white-space: nowrap; }
         .fv-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 0.5rem; }
         .fv-wide { flex-basis: 100%; display: flex; justify-content: center; }
+        .fv-row { display: flex; justify-content: center; gap: 2px; }
+        .fv-study { pointer-events: auto; max-width: 26rem; }
+        .fv-time { display: flex; align-items: center; gap: 0.75rem; padding: 0 0.6rem; }
+        .fv-time input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--pk-copper); cursor: pointer; touch-action: none; }
+        .fv-time input:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: -8px; }
+        .fv-note { padding: 0.2rem 0.6rem 0.4rem; line-height: 1.5; text-align: center; }
         .fv-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 1rem; list-style: none; padding: 0; margin: 0; }
         @media (max-width: 760px) {
           /* The text stacks taller here, so the shade has to reach further up. */
@@ -298,9 +451,14 @@ export default function ForeshoreViewer() {
         /* Phones on their side: the legend moves to the left edge, clear of the site and the divider handle. */
         @media (pointer: coarse) and (max-height: 480px) {
           .fv-key { position: fixed; top: 3.5rem; left: 4.25rem; }
+          .fv-study { max-width: 19rem; }
+          .fv-study .fv-choice { padding: 0.6rem 0.7rem; }
           .fv-legend { flex-direction: column; }
-          .fv-key p { max-width: 14ch; }
+          .fv-key p:not(.fv-note) { max-width: 14ch; }
         }
+        .fv-place { position: absolute; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: var(--pk-text); box-shadow: 0 0 0 2px var(--pk-bg); font-size: var(--text-meta); }
+        .fv-place span { position: absolute; left: ${GAP + 4.5}px; top: 50%; transform: translateY(-50%); white-space: nowrap; }
+        .fv-place.fv-flip span { left: auto; right: ${GAP + 4.5}px; }
         .fv-touch { display: none; }
         @media (pointer: coarse) {
           .fv-touch { display: inline; }
@@ -325,7 +483,7 @@ export default function ForeshoreViewer() {
         style={{ position: "absolute", inset: 0, opacity: live ? 0 : 1, visibility: live ? "hidden" : "visible" }}
       >
         <Image
-          src="/projects/foreshore-stairs-cover.jpg"
+          src="/projects/foreshore-stairs-v3-cover.jpg"
           alt="A surf beach seen from the clifftop, split down the middle: a rocky, grassy slope with no path on the left, timber stairs down through coastal heath on the right"
           fill
           preload
@@ -347,10 +505,13 @@ export default function ForeshoreViewer() {
           }}
         >
           <h1 style={{ fontSize: "var(--text-h2)", fontWeight: 300, marginBottom: "0.75rem" }}>
-            Beach stairs, before and after
+            See what new beach stairs would change
           </h1>
-          <p style={{ maxWidth: "46ch", fontSize: "var(--text-body)", lineHeight: "var(--leading-body)", marginBottom: "1.5rem" }}>
-            A coastal slope before and after a new timber stair. Drag the line to compare, or look around in 3D. A self-initiated concept inspired by Bells Beach, Victoria.
+          <p style={{ maxWidth: "46ch", fontSize: "var(--text-body)", lineHeight: "var(--leading-body)", marginBottom: "0.75rem" }}>
+            One link that shows a coastal site before and after, in 3D, in a web browser. A self-initiated concept inspired by Bells Beach, Victoria.
+          </p>
+          <p style={{ maxWidth: "52ch", fontSize: "var(--text-meta)", lineHeight: 1.6, marginBottom: "1.5rem" }}>
+            My role: the idea, the brief and the design direction. Built with Claude Code.
           </p>
           <button
             ref={startRef}
@@ -371,10 +532,21 @@ export default function ForeshoreViewer() {
           >
             {phase === "loading" ? "Loading scene…" : phase === "error" ? "Try again" : "Explore in 3D"}
           </button>
+          <noscript>
+            <p style={{ marginTop: "0.75rem" }}>The 3D view needs JavaScript, which is turned off in this browser.</p>
+          </noscript>
           <p role="status" style={{ minHeight: "1.5em", marginTop: "0.75rem", fontSize: "var(--text-meta)" }}>
-            {phase === "error" && "The 3D scene could not run on this device or connection."}
+            {message && MESSAGES[message]}
           </p>
         </div>
+      </div>
+
+      <div ref={placesRef} aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", visibility: live && !preparing ? "visible" : "hidden" }}>
+        {Array.from({ length: MAX_PLACES }, (_, i) => (
+          <div key={i} className="fv-place" style={{ visibility: "hidden" }}>
+            <span style={chip} />
+          </div>
+        ))}
       </div>
 
       {live && (
@@ -433,7 +605,6 @@ export default function ForeshoreViewer() {
             }}
             style={{
               position: "absolute",
-              top: "50%",
               left: `clamp(30px, ${split * 100}%, calc(100% - 30px))`,
               width: "48px",
               height: "48px",
@@ -462,7 +633,7 @@ export default function ForeshoreViewer() {
               fontSize: "var(--text-meta)",
             }}
           >
-            {!moved && overlay === "none" && (
+            {!moved && overlay === "none" && !study && (
               <div className="fv-wide">
                 <p style={chip}>
                   <span className="fv-mouse">{full ? "Drag to look, scroll to zoom" : "Drag to look, Ctrl + scroll to zoom"}</span>
@@ -472,7 +643,7 @@ export default function ForeshoreViewer() {
             )}
             {overlay !== "none" && (
               <div className="fv-wide fv-key">
-                <div role="status" style={{ ...chip, maxWidth: "46rem", textAlign: "center", lineHeight: 1.5 }}>
+                <div role="status" style={{ ...chip, maxWidth: "54rem", textAlign: "center", lineHeight: 1.5 }}>
                   {preparing ? (
                     "Measuring the site…"
                   ) : (
@@ -494,6 +665,26 @@ export default function ForeshoreViewer() {
                 </div>
               </div>
             )}
+            {study && (
+              <div className="fv-wide fv-key">
+                <div className="fv-study" style={{ ...chip, padding: "4px" }}>
+                  {study === "growth" ? (
+                    <>
+                      <div role="group" aria-label="Years after planting" className="fv-row">
+                        {YEARS.map((each) => (
+                          <Choice key={each} active={year === each} onClick={() => chooseYear(each)}>
+                            Year {each}
+                          </Choice>
+                        ))}
+                      </div>
+                      <p className="fv-note">New heath after planting. Sizes are estimates.</p>
+                    </>
+                  ) : (
+                    <SunControls sun={sun} onChange={chooseSun} />
+                  )}
+                </div>
+              </div>
+            )}
             {viewpoint === "aerial" && (
               <div className="fv-wide">
                 <div role="group" aria-label="Landscape overlay" style={group}>
@@ -509,6 +700,13 @@ export default function ForeshoreViewer() {
               {VIEWPOINTS.map((view) => (
                 <Choice key={view.id} active={viewpoint === view.id} onClick={() => chooseViewpoint(view.id)}>
                   {view.label}
+                </Choice>
+              ))}
+            </div>
+            <div role="group" aria-label="Growth and sun" style={group}>
+              {STUDIES.map(({ id, label }) => (
+                <Choice key={id} active={study === id} onClick={() => chooseStudy(study === id ? null : id)}>
+                  {label}
                 </Choice>
               ))}
             </div>

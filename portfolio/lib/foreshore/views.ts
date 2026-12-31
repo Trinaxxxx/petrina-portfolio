@@ -19,12 +19,12 @@ export type Viewpoint = {
 export const VIEWPOINTS: Viewpoint[] = [
   {
     id: "clifftop", label: "Clifftop",
-    eye: [-0.07, 15.1, 5.85], target: [2.4, 11, -14.6],
+    eye: [-0.45, 15.1, 4.2], target: [-0.6, 10.2, -14.6],
     turn: 1.15, tilt: [0.7, 1.5], zoom: [0.45, 1.15],
   },
   {
     id: "landing", label: "Landing",
-    eye: [0.8, 10.45, -7.3], target: [6, 6.4, -27],
+    eye: [0, 11.6, -4.9], target: [4, 6.8, -22],
     turn: 1.1, tilt: [0.8, 1.52], zoom: [0.5, 1.2],
   },
   {
@@ -39,31 +39,37 @@ export const VIEWPOINTS: Viewpoint[] = [
   },
   {
     id: "aerial", label: "Aerial",
-    // Right of centre, so the stairs fall on the proposed side of the divider and above the buttons.
-    eye: [-3, 94, -2.2], target: [-3, 4, -4],
-    turn: 1.2, tilt: [0.02, 1], zoom: [0.35, 1],
+    // Close in and tilted, so the slope reads. Left of the stairs, so they fall on the proposed side of the divider.
+    eye: [-5, 56, 37], target: [-2, 6, 2],
+    turn: 1.2, tilt: [0.02, 1], zoom: [0.4, 1.35],
   },
 ];
+
+/** Most labels the aerial view shows at once. places.ts holds the labels themselves. */
+export const MAX_PLACES = 5;
+/** What each label says and where it sits, as shares of the width and height, or null while hidden. */
+export type PlacesOnScreen = ({ text: string; across: number; down: number } | null)[];
 
 export type OverlayId = "none" | "types" | "slope" | "elevation" | "access";
 
 /** Colours are exactly what appears on screen, so the legend always matches. */
 export const TYPE_COLOURS = {
   grass: "#d3cb6b",
-  heath: "#4e9150",
+  heath: "#3f7a4a",
+  planting: "#93c46c",
   rock: "#9a8878",
   cliff: "#b9552f",
   sand: "#f3dfae",
-  surf: "#a5d8df",
-  water: "#3d7ea8",
+  sea: "#6fb1cf",
+  path: "#3a3340",
   stairs: "#d42a72",
 };
 export const SLOPE_COLOURS = ["#f6f0c4", "#f3c75a", "#e6853a", "#c43f3c", "#6c1f4c"];
 /** Upper limit of each slope class but the last, as rise over run. */
 export const SLOPE_LIMITS = [1 / 20, 1 / 8, 1 / 3, 1];
 export const ELEVATION_COLOURS = ["#2f7377", "#86b36c", "#e8d98b", "#cb8b4b", "#8a4a31"];
-export const ELEVATION_STEP = 5; // metres between those colours
-export const ACCESS_COLOURS = { easy: "#7dbf7c", steep: "#f3c75a", scramble: "#c43f3c", route: "#d42a72", landing: "#ffffff" };
+export const ELEVATION_STEP = 4; // metres between those colours
+export const ACCESS_COLOURS = { easy: "#a9d3a0", steep: "#efcf7e", scramble: "#cf6a58", path: "#3a3340", route: "#d42a72", landing: "#ffffff" };
 export const ACCESS_LIMITS = [1 / 8, 1 / 2];
 
 type Key = { colour: string; label: string };
@@ -73,12 +79,13 @@ export const OVERLAYS: { id: OverlayId; label: string; key: Key[]; note?: string
     id: "types", label: "Types",
     key: [
       { colour: TYPE_COLOURS.grass, label: "Rough grass" },
-      { colour: TYPE_COLOURS.heath, label: "Coastal heath" },
+      { colour: TYPE_COLOURS.heath, label: "Existing heath" },
+      { colour: TYPE_COLOURS.planting, label: "New planting" },
       { colour: TYPE_COLOURS.rock, label: "Rock" },
       { colour: TYPE_COLOURS.cliff, label: "Cliff" },
       { colour: TYPE_COLOURS.sand, label: "Sand" },
-      { colour: TYPE_COLOURS.surf, label: "Surf zone" },
-      { colour: TYPE_COLOURS.water, label: "Open water" },
+      { colour: TYPE_COLOURS.sea, label: "Sea" },
+      { colour: TYPE_COLOURS.path, label: "Footpath" },
       { colour: TYPE_COLOURS.stairs, label: "Stairs" },
     ],
   },
@@ -88,6 +95,7 @@ export const OVERLAYS: { id: OverlayId; label: string; key: Key[]; note?: string
       colour: SLOPE_COLOURS[i],
       label,
     })),
+    note: "Arrows point downhill.",
   },
   {
     id: "elevation", label: "Elevation",
@@ -100,11 +108,13 @@ export const OVERLAYS: { id: OverlayId; label: string; key: Key[]; note?: string
   {
     id: "access", label: "Access",
     key: [
-      { colour: ACCESS_COLOURS.route, label: "Stair route" },
+      { colour: ACCESS_COLOURS.path, label: "Footpath" },
+      { colour: ACCESS_COLOURS.route, label: "New stairs" },
       { colour: ACCESS_COLOURS.landing, label: "Landing" },
-      { colour: ACCESS_COLOURS.easy, label: "Gentle, under 1:8" },
-      { colour: ACCESS_COLOURS.steep, label: "Steep, 1:8 to 1:2" },
+      { colour: ACCESS_COLOURS.easy, label: "Ground under 1:8" },
+      { colour: ACCESS_COLOURS.steep, label: "1:8 to 1:2" },
       { colour: ACCESS_COLOURS.scramble, label: "Scramble, over 1:2" },
     ],
+    note: "The footpath is step-free. The new stairs are not.",
   },
 ];

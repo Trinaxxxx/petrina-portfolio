@@ -13,25 +13,37 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   STAIR_HALF,
   buildRocks,
+  buildBench,
   buildStairs,
+  buildWarningStrip,
   builtOver,
   clamp,
   coastAt,
   grassAt,
   groundColour,
+  groundLift,
   groundY,
   heathAt,
   heathToday,
   mix,
   nearestStair,
+  onPath,
   slopeAt,
   smoothstep,
+  type Box,
   type Rock,
   type View,
 } from "./site";
-import { OVERLAY, analyse, type Analysis } from "./analysis";
-import { VIEWPOINTS, type OverlayId, type Viewpoint, type ViewpointId } from "./views";
+import { BARE, OVERLAY, OVERLAY_CODES, analyse, type Analysis, type Pair } from "./analysis";
+import { FOCUS, outlineMesh, pavingGeometry, siteTexture } from "./focus";
+import { PLACES } from "./places";
+import { mapShapes, MAP } from "./map";
+import { ICONS, SIGNS } from "./signs";
+import { GROWTH, sunAt, type SunAt, type Year } from "./studies";
+import { MAX_PLACES, VIEWPOINTS, type OverlayId, type PlacesOnScreen, type Viewpoint, type ViewpointId } from "./views";
 import { NOISE, WIND, roundNormals, seaMaterial, skyMaterial, sway } from "./shaders";
+
+const MAX_PIXELS = 5_000_000; // drawn per frame, so huge screens stay smooth
 
 /** One second of measured performance. Sharpness and grass are shares of the starting quality. */
 export type FrameRate = { fps: number; sharpness: number; grass: number; triangles: number; drawCalls: number };
@@ -45,6 +57,10 @@ export type ForeshoreScene = {
   setViewpoint: (id: ViewpointId) => void;
   /** Drapes a landscape overlay over the site. Resolves once it is showing. */
   setOverlay: (id: OverlayId) => Promise<void>;
+  /** Shows the new planting a number of years after it goes in. */
+  setYear: (year: Year) => void;
+  /** Moves the sun to a date and time, or back to the usual evening light. */
+  setSun: (at: SunAt | null) => void;
   /** Whether a plain scroll zooms. Off, only Ctrl + scroll does, so the page can move. */
   setWheelZooms: (on: boolean) => void;
   /** Stops rendering and frees every GPU resource. Safe to call at any time. */
@@ -71,15 +87,19 @@ export function createForeshoreScene(
   host: HTMLElement,
   {
     split: initialSplit = 0,
-    onContextLost,
+    onFailure,
     onFrameRate,
     onMove,
+    onPlaces,
   }: {
     split?: number;
-    onContextLost?: () => void;
+    /** Called if the scene stops after it has started. */
+    onFailure?: (error?: unknown) => void;
     onFrameRate?: (rate: FrameRate) => void;
     /** Called whenever the visitor turns or zooms the camera. */
     onMove?: () => void;
+    /** Called with the position of each aerial label whenever one moves. */
+    onPlaces?: (places: PlacesOnScreen) => void;
   } = {},
 ): ForeshoreScene {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -101,10 +121,18 @@ export function createForeshoreScene(
     antialias: true,
     powerPreference: "high-performance",
   });
-  if (!context) throw new Error("WebGL 2 is not available in this browser");
+  if (!context) {
+    const error = new Error("WebGL 2 is not available in this browser");
+    error.name = "UnsupportedError";
+    throw error;
+  }
 
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  // Without this, a shader the device rejects would just leave parts missing.
+  renderer.debug.onShaderError = (gl, program) => {
+    throw new Error(`Shader failed: ${gl.getProgramInfoLog(program)}`);
+  };
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.info.autoReset = false; // counts both halves of a compared frame
@@ -128,6 +156,13 @@ export function createForeshoreScene(
   surrounds.visible = false;
   scene.add(surrounds);
 
+  const outline = outlineMesh();
+  scene.add(outline);
+
+  /** Every plant but the grass blades. Hidden for overlays that are about the ground. */
+  const plants: THREE.Object3D[] = [];
+  const isBare = () => uniforms.uOver.value > BARE;
+
   // Things that need freeing but are not reachable by walking the scene.
   const disposables: { dispose: () => void }[] = [];
   const track = <T extends { dispose: () => void }>(item: T) => {
@@ -146,12 +181,11 @@ export function createForeshoreScene(
 
   // ── Lights ────────────────────────────────────────────────────────────────
   // Low evening sun from behind the viewer's left shoulder, softened by cloud.
-  const sunDir = new THREE.Vector3(-0.62, 0.5, 0.42).normalize();
-  const hemi = new THREE.HemisphereLight(new THREE.Color(0.8, 0.83, 1), new THREE.Color(0.42, 0.34, 0.2), 2.1);
-  const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.76, 0.5), 3.1);
+  const sunDir = new THREE.Vector3();
+  const hemi = new THREE.HemisphereLight(new THREE.Color(0.8, 0.83, 1), new THREE.Color(0.42, 0.34, 0.2));
+  const sun = new THREE.DirectionalLight();
   const centre = new THREE.Vector3(4, 4, -26);
   sun.target.position.copy(centre);
-  sun.position.copy(centre).addScaledVector(sunDir, 80);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
     left: -44, right: 44, top: 34, bottom: -34, near: 1, far: 170,
@@ -166,20 +200,46 @@ export function createForeshoreScene(
     uT: { value: 0 },
     uWind: { value: reducedMotion ? 0 : 1 },
     uPlan: { value: 1 }, // 0 draws the existing site, 1 the proposal
+    uGrown: { value: 1 }, // how far heath has replaced the grass, 0 to 1
     uW: { value: 0.01 },
     uOver: { value: 0 },
     uTerrain: { value: null as THREE.Texture | null },
     uPaint: { value: null as THREE.Texture | null },
+    uSite: { value: track(siteTexture()) },
+    uFocus: { value: 0 },
   };
   const skyUniforms = {
     sunD: { value: sunDir },
-    lo: { value: new THREE.Color(0.53, 0.57, 0.66) },
-    hi: { value: new THREE.Color(0.3, 0.32, 0.5) },
+    lo: { value: new THREE.Color() },
+    hi: { value: new THREE.Color() },
     sc: { value: sun.color },
     uT: uniforms.uT,
+    uDay: { value: 0 },
   };
 
-  fog.color.copy(skyUniforms.lo.value);
+  function placeSun(at: SunAt | null) {
+    const { direction, height } = at ? sunAt(at) : { direction: [-0.62, 0.5, 0.42] as [number, number, number], height: 0 };
+    const k = smoothstep(4, 40, height); // 0 is just after sunrise, 1 is high in the sky
+    const [lo, hi] = [skyUniforms.lo.value, skyUniforms.hi.value];
+    sunDir.set(...direction).normalize();
+    sun.position.copy(centre).addScaledVector(sunDir, 80);
+    if (at) {
+      sun.color.setRGB(1, mix(0.62, 0.95, k), mix(0.34, 0.86, k));
+      sun.intensity = mix(2.7, 3.5, k);
+      hemi.intensity = mix(1.5, 2.1, k);
+      lo.setRGB(mix(0.6, 0.6, k), mix(0.55, 0.71, k), mix(0.58, 0.82, k));
+      hi.setRGB(mix(0.28, 0.17, k), mix(0.31, 0.34, k), mix(0.49, 0.62, k));
+    } else {
+      sun.color.setRGB(1, 0.76, 0.5);
+      sun.intensity = 3.1;
+      hemi.intensity = 2.1;
+      lo.setRGB(0.53, 0.57, 0.66);
+      hi.setRGB(0.3, 0.32, 0.5);
+    }
+    skyUniforms.uDay.value = k;
+    fog.color.copy(lo);
+  }
+  placeSun(null);
 
   /** Adds wind, leaf shading and leaf glow to a standard Lambert material. */
   function patchMaterial(
@@ -204,7 +264,7 @@ export function createForeshoreScene(
         "#include <common>",
         `#include <common>
         ${WIND}
-        varying vec3 vW,vSoft,vC;varying float vTip;uniform float uW,uPlan;
+        varying vec3 vW,vSoft,vC;varying float vTip;uniform float uW,uPlan,uGrown;
         ${decl}`,
       );
       if (normal) swap("vertexShader", "#include <beginnormal_vertex>", normal);
@@ -231,6 +291,7 @@ export function createForeshoreScene(
         "#include <common>",
         `#include <common>
         varying vec3 vW,vSoft,vC;varying float vTip;
+        ${FOCUS}
         ${OVERLAY}
         ${fragDecl}`,
       );
@@ -245,7 +306,7 @@ export function createForeshoreScene(
         "fragmentShader",
         "#include <dithering_fragment>",
         `#include <dithering_fragment>
-        gl_FragColor.rgb=overlayOn(gl_FragColor.rgb,vW);`,
+        gl_FragColor.rgb=overlayOn(focusOn(gl_FragColor.rgb,vW),vW);`,
       );
       if (leaf) {
         swap(
@@ -346,30 +407,38 @@ export function createForeshoreScene(
   function buildGround() {
     const geometry = gridGeometry(
       gridLines(-111, 130, (x) => (x > -16 && x < 18 ? 0.36 : x > -34 && x < 42 ? 0.7 : 3)),
-      // Past 22 m it only shows in the aerial view.
-      gridLines(-150, 100, (z) => (z > 22 ? 3 : z > -29 ? 0.36 : z > -84 ? 0.7 : 3)),
+      // Past 36 m it only shows in the aerial view.
+      gridLines(-150, 100, (z) => (z > 36 ? 3 : z > 22 ? 0.7 : z > -29 ? 0.36 : z > -84 ? 0.7 : 3)),
     );
     const position = geometry.attributes.position;
     const uv = geometry.attributes.uv;
+    const lift = new Float32Array(position.count);
     const existing = new Float32Array(position.count * 3);
     const proposed = new Float32Array(position.count * 3);
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i);
       const z = position.getZ(i);
-      position.setY(i, groundY(x, z));
+      lift[i] = groundLift(x, z);
+      position.setY(i, groundY(x, z) + lift[i]);
       uv.setXY(i, x * 0.55, z * 0.55);
       existing.set(groundColour(x, z, "existing"), i * 3);
       proposed.set(groundColour(x, z, "proposed"), i * 3);
     }
     geometry.setAttribute("aExisting", new THREE.BufferAttribute(existing, 3));
     geometry.setAttribute("aProposed", new THREE.BufferAttribute(proposed, 3));
+    // The land today is a little different where the new paved area goes, so it has its own normals.
+    geometry.computeVertexNormals();
+    geometry.setAttribute("aNormalToday", geometry.attributes.normal.clone());
+    geometry.setAttribute("aLift", new THREE.BufferAttribute(lift, 1));
+    for (let i = 0; i < position.count; i++) position.setY(i, position.getY(i) - lift[i]);
     geometry.computeVertexNormals();
     const ground = new THREE.Mesh(
       geometry,
       patchMaterial(new THREE.MeshLambertMaterial({ map: grit }), "ground", {
-        decl: "attribute vec3 aExisting,aProposed;varying vec3 vN;",
-        vert: "vC=mix(aExisting,aProposed,uPlan);vN=normal;",
-        fragDecl: `varying vec3 vN;${NOISE}`,
+        decl: "attribute vec3 aExisting,aProposed,aNormalToday;attribute float aLift;varying vec3 vN;",
+        normal: "vec3 objectNormal=mix(aNormalToday,normal,uPlan);",
+        vert: "vC=mix(aExisting,aProposed,uGrown);vN=objectNormal;transformed.y+=aLift*(1.-uPlan);",
+        fragDecl: `varying vec3 vN;uniform float uPlan;${NOISE}`,
         // Steep ground is bare rock: ochre strata on the headland, darker stone nearby.
         frag: `
           float steep=1.-normalize(vN).y;
@@ -385,10 +454,21 @@ export function createForeshoreScene(
           vec3 stone=mix(vec3(.20,.155,.105),vec3(.36,.285,.19),layer)*(.55+.65*crack);
           float far_=smoothstep(-30.,-46.,vW.z);
           float bare=smoothstep(mix(.24,.20,far_),mix(.42,.34,far_),steep+(n2(vW.xz*1.3)-.5)*.12);
-          diffuseColor.rgb=mix(diffuseColor.rgb,mix(stone,ochre,far_),bare);`,
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(stone,ochre,far_),bare);
+          vec3 near_=siteAt(vW.xz);float worn=uPlan>.5?near_.g:near_.b;
+          if(uOver>${BARE.toFixed(1)})diffuseColor.rgb=vec3(.2);
+          else if(worn<1.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.165,.105)*(.8+.4*n2(vW.xz*3.1)),smoothstep(.5,.1,worn+(n2(vW.xz*4.)-.5)*.35));`,
       }),
     );
     ground.castShadow = ground.receiveShadow = true;
+    const depth = track(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
+    depth.onBeforeCompile = (shader) => {
+      shader.uniforms.uPlan = uniforms.uPlan;
+      shader.vertexShader = `attribute float aLift;uniform float uPlan;\n${shader.vertexShader}`.replace(
+        "#include <begin_vertex>", "#include <begin_vertex>\ntransformed.y+=aLift*(1.-uPlan);",
+      );
+    };
+    ground.customDepthMaterial = depth;
     scene.add(ground);
   }
   buildGround();
@@ -408,8 +488,8 @@ export function createForeshoreScene(
       diffuseColor.rgb*=mix(vec3(.66,.58,.49),vec3(1.12,1.03,.92),fine_*.5+wide_*.5)*(1.-.5*split_);`,
   });
 
-  function addStairs() {
-    const boxes = buildStairs(random);
+  /** `vary` gives each board a slightly different shade. */
+  function addBoxes(boxes: Box[], parent: THREE.Object3D, vary: () => number) {
     const mesh = new THREE.InstancedMesh(cube, timber, boxes.length);
     boxes.forEach(({ at, size, colour, yaw = 0, pitch = 0 }, i) => {
       dummy.position.set(...at);
@@ -417,13 +497,133 @@ export function createForeshoreScene(
       dummy.rotation.set(pitch, yaw, 0);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, tint.setHex(colour).multiplyScalar(0.84 + random() * 0.32));
+      mesh.setColorAt(i, tint.setHex(colour).multiplyScalar(0.84 + vary() * 0.32));
     });
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;
+    parent.add(mesh);
+  }
+  addBoxes(buildStairs(random), groups.proposed, random);
+  addBoxes(buildWarningStrip(), groups.proposed, () => 0.5);
+  addBoxes(buildBench(), groups.proposed, () => 0.5);
+
+  // The footpath: pale brushed concrete, with a joint every 1.5 m.
+  const concrete = patchMaterial(new THREE.MeshLambertMaterial(), "paving", {
+    decl: "attribute float aAlong;varying float vAlong;",
+    vert: "vAlong=aAlong;",
+    fragDecl: `varying float vAlong;${NOISE}`,
+    frag: `
+      float joint=vAlong<0.?1.:abs(fract(vAlong/1.5+.5)-.5)*1.5;
+      diffuseColor.rgb=vec3(.40,.375,.33)*(.86+.2*n2(vW.xz*1.3)+.1*n2(vW.xz*19.))*mix(.55,1.,smoothstep(.006,.006+fwidth(vAlong)+.004,joint));`,
+  });
+  for (const [view, parent] of [["existing", scene], ["proposed", groups.proposed]] as const) {
+    const paving = new THREE.Mesh(pavingGeometry(view), concrete);
+    paving.castShadow = paving.receiveShadow = true;
+    parent.add(paving);
+  }
+
+  // ── Signs ─────────────────────────────────────────────────────────────────
+  /** Dark panels with pale words, on timber posts. All the faces share one picture. */
+  function addSigns() {
+    const CELL = 512;
+    const family = getComputedStyle(host).fontFamily;
+    const faces = paintTexture(CELL * 2, CELL * 2, (g) => {
+      g.fillStyle = "#1b2230";
+      g.fillRect(0, 0, CELL * 2, CELL * 2);
+      SIGNS.forEach(({ icon, title, lines, arrow, map, size: [width, height] }, i) => {
+        const perMetre = CELL / Math.max(width, height);
+        const [w, h] = [width * perMetre, height * perMetre];
+        g.save();
+        g.translate((i % 2) * CELL, Math.floor(i / 2) * CELL);
+        g.beginPath();
+        g.rect(0, 0, w, h);
+        g.clip();
+        g.fillStyle = "#f7efed";
+        g.textBaseline = "top";
+        const edge = 34;
+        const write = (text: string, x: number, y: number, size: number, weight: number) => {
+          g.font = `${weight} ${size}px ${family}`;
+          const fit = Math.min(1, (w - edge - x) / g.measureText(text).width);
+          g.font = `${weight} ${size * fit}px ${family}`;
+          g.fillText(text, x, y);
+        };
+        const big = map ? 48 : 84;
+        const glyph = (path: string, x: number, turn = 0) => {
+          g.save();
+          g.translate(x + big / 2, edge + big * 0.45);
+          g.rotate((turn * Math.PI) / 180);
+          g.scale(big / 21, big / 21);
+          g.translate(-12, -12);
+          g.lineWidth = 2;
+          g.lineCap = g.lineJoin = "round";
+          g.strokeStyle = "#f7efed";
+          g.stroke(new Path2D(path));
+          g.restore();
+        };
+        glyph(ICONS[icon], edge - big * 0.05);
+        if (arrow !== undefined) glyph(ICONS.arrow, w - edge - big, arrow);
+        write(title, edge + big * 1.2, edge, big, 600);
+        lines.forEach((text, n) => write(text, edge, (map ? 88 : 146) + n * 60, map ? 26 : 44, 400));
+        if (map) {
+          g.translate(edge, 132);
+          const scale = (w - edge * 2) / MAP.width;
+          const showing = (h - 132 - edge) / scale; // metres from top to bottom, of which the footpath end matters most
+          g.beginPath();
+          g.rect(0, 0, w - edge * 2, h - 132 - edge);
+          g.clip();
+          g.scale(scale, scale);
+          g.translate(-MAP.x, showing - 22);
+          const shapes = mapShapes();
+          const fill = (d: string, colour: string) => { g.fillStyle = colour; g.fill(new Path2D(d)); };
+          const stroke = (d: string, colour: string, thick: number) => {
+            g.strokeStyle = colour;
+            g.lineWidth = thick;
+            g.stroke(new Path2D(d));
+          };
+          g.fillStyle = "#8fbcc4";
+          g.fillRect(MAP.x, MAP.z, MAP.width, MAP.depth);
+          fill(shapes.sand, "#ecd9ab");
+          fill(shapes.land, "#b7c48c");
+          fill(shapes.bushes, "#7d9a63");
+          stroke(shapes.path + shapes.link, "#fbf6ee", 2.4);
+          fill(shapes.paved, "#fbf6ee");
+          stroke(shapes.stairs, "#a8325c", 2.4);
+          fill(`M${SIGNS[i].at.x - 2} ${SIGNS[i].at.z}a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z`, "#1b2230");
+        }
+        g.restore();
+      });
+    });
+    faces.wrapS = faces.wrapT = THREE.ClampToEdgeWrapping;
+
+    const posts: Box[] = [];
+    const panels = SIGNS.map(({ at, yaw, size: [width, height], up }, i) => {
+      const [ux, uz] = [Math.cos(yaw), -Math.sin(yaw)]; // along the panel
+      const foot = groundY(at.x, at.z) - 0.3;
+      const top = at.y + up + height / 2;
+      const timber = 0x8b7d6d;
+      for (const side of width > 1 ? [-1, 1] : [0]) {
+        const reach = side * (width / 2 + 0.05);
+        const behind = side ? 0 : 0.07; // a single post stands behind the panel
+        posts.push({
+          at: [at.x + ux * reach + uz * behind, (foot + top) / 2, at.z + uz * reach - ux * behind],
+          size: [0.09, top + 0.06 - foot, 0.09], colour: timber, yaw,
+        });
+      }
+      posts.push({ at: [at.x, at.y + up, at.z], size: [width + 0.02, height + 0.02, 0.04], colour: 0x4a4038, yaw });
+      const panel = new THREE.PlaneGeometry(width, height);
+      const scale = 0.5 / Math.max(width, height);
+      const uv = panel.attributes.uv;
+      for (let k = 0; k < uv.count; k++) {
+        uv.setXY(k, (i % 2) * 0.5 + uv.getX(k) * width * scale, 1 - Math.floor(i / 2) * 0.5 - (1 - uv.getY(k)) * height * scale);
+      }
+      return panel.translate(0, 0, 0.026).rotateY(yaw).translate(at.x, at.y + up, at.z);
+    });
+    addBoxes(posts, groups.proposed, () => 0.5);
+    const mesh = new THREE.Mesh(mergeGeometries(panels), patchMaterial(new THREE.MeshLambertMaterial({ map: faces }), "signs"));
+    mesh.receiveShadow = true;
     groups.proposed.add(mesh);
   }
-  addStairs();
+  addSigns();
 
   // ── Rocks ─────────────────────────────────────────────────────────────────
   /** A boulder: a sphere trimmed by random flat cuts. */
@@ -509,18 +709,18 @@ export function createForeshoreScene(
     patchMaterial(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), key, {
       leaf: 0.72,
       glow: 0.62,
-      decl: "attribute vec4 aA,aB;",
+      decl: "attribute vec4 aA,aB;attribute float aLift;",
       normal: `vec2 s_=vec2(cos(aA.z),sin(aA.z));
         vec3 objectNormal=normalize(vec3(-s_.y+s_.x*position.x*.55,.25,s_.x+s_.y*position.x*.55));`,
-      vert: `float t=position.y,h=aA.w*(aB.w<0.?-aB.w*(1.-uPlan):mix(aB.w,1.,uPlan));
+      vert: `float t=position.y,h=aA.w*(aB.w<0.?-aB.w*(1.-uPlan):mix(aB.w,1.,uGrown));
         vec2 f_=vec2(-s_.y,s_.x);
         vec3 b_=vec3(f_.x,0.,f_.y)*aB.y+blow(aA.xy,aB.x)*.75;
         float k_=t*t*h,w_0=h>0.?uW*${width}:0.;
         transformed=vec3(
           aA.x+s_.x*position.x*w_0+b_.x*k_,
-          aB.z+h*t*(1.-.22*dot(b_,b_)*t),
+          aB.z+aLift*(1.-uPlan)+h*t*(1.-.22*dot(b_,b_)*t),
           aA.y+s_.y*position.x*w_0+b_.z*k_);
-        float dry=smoothstep(mix(.35,.74,uPlan),mix(.8,.98,uPlan),aB.x),v_=fract(aB.x*17.);
+        float dry=smoothstep(mix(.35,.74,uGrown),mix(.8,.98,uGrown),aB.x),v_=fract(aB.x*17.);
         vec3 tip=mix(mix(vec3(.17,.25,.055),vec3(.27,.33,.09),v_),vec3(.50,.39,.18),dry);
         vC=mix(vec3(.035,.045,.014),tip,smoothstep(0.,.85,t))*(.8+.4*fract(aB.x*7.));vTip=t;`,
     });
@@ -533,7 +733,7 @@ export function createForeshoreScene(
    */
   function shareToday(x: number, z: number) {
     const share = 1.15 + random() * 0.5;
-    return builtOver(x, z) ? -share : share;
+    return builtOver(x, z, 0.3) ? -share : share;
   }
 
   type Tile = { centre: THREE.Vector3; near: THREE.Mesh; far: THREE.Mesh };
@@ -542,6 +742,7 @@ export function createForeshoreScene(
   function buildTile(x0: number, z0: number): Tile {
     const a = new Float32Array(PER_TILE * 4);
     const b = new Float32Array(PER_TILE * 4);
+    const lift = new Float32Array(PER_TILE);
     // Most blades grow in tussocks: x, z, radius, height.
     const tussocks: [number, number, number, number][] = [];
     for (let i = 0; i < 24; i++) {
@@ -581,10 +782,12 @@ export function createForeshoreScene(
       }
       a.set([x, z, random() * 6.283, height * (0.3 + random() * 0.32)], i * 4);
       b.set([random(), 0.12 + random() * 0.75, groundY(x, z) - 0.03, today], i * 4);
+      lift[i] = groundLift(x, z);
     }
 
     const aA = new THREE.InstancedBufferAttribute(a, 4);
     const aB = new THREE.InstancedBufferAttribute(b, 4);
+    const aLift = new THREE.InstancedBufferAttribute(lift, 1);
     const middle = [x0 + TILE_SIZE / 2, z0 + TILE_SIZE / 2] as const;
     const tileCentre = new THREE.Vector3(middle[0], groundY(...middle), middle[1]);
     const make = (shape: typeof NEAR_BLADE, material: THREE.Material) => {
@@ -593,6 +796,7 @@ export function createForeshoreScene(
       geometry.setIndex(shape.index);
       geometry.setAttribute("aA", aA);
       geometry.setAttribute("aB", aB);
+      geometry.setAttribute("aLift", aLift);
       geometry.boundingSphere = new THREE.Sphere(tileCentre, TILE_SIZE * 0.71 + 2);
       const mesh = new THREE.Mesh(geometry, material);
       mesh.receiveShadow = true;
@@ -660,13 +864,15 @@ export function createForeshoreScene(
         leaf: 0.85,
         glow: 0.55,
         vert: `${sway(0.3, 0.8)} vTip=k_;
-          vC=mix(vec3(.035,.045,.014),mix(vec3(.34,.29,.12),vec3(.25,.29,.085),uPlan),k_);`,
+          vC=mix(vec3(.035,.045,.014),mix(vec3(.34,.29,.12),vec3(.25,.29,.085),uGrown),k_);`,
       },
     );
 
     type Clump = { x: number; z: number; s: number; a: number; colour: THREE.Color };
     const both: Clump[] = [];
     const existingOnly: Clump[] = [];
+    const proposedOnly: Clump[] = [];
+    const replaced: Clump[] = [];
     const COUNT = touch ? 6500 : 10_000;
     for (let placed = 0, tries = 0; placed < COUNT && tries < 80_000; tries++) {
       const inner = tries % 3 !== 0;
@@ -685,14 +891,19 @@ export function createForeshoreScene(
         colour: new THREE.Color().setScalar(0.75 + random() * 0.5),
       };
       // Heath replaces about half of the grass clumps in the proposal.
-      if (stair.distance < STAIR_HALF + 0.35 || random() < 0.5) existingOnly.push(clump);
-      else both.push(clump);
+      const group = stair.distance < STAIR_HALF + 0.35 ? existingOnly : random() < 0.5 ? replaced : both;
+      const clear = !onPath(x, z, 0.6);
+      if (groundLift(x, z)) {
+        // The ground is not the same height in both versions here, so each has its own.
+        if (!onPath(x, z, 0.6, "existing")) existingOnly.push(clump);
+        if (clear && group === both) proposedOnly.push(clump);
+      } else if (clear) group.push(clump);
       placed++;
     }
     const add = (clumps: Clump[], parent: THREE.Object3D) => {
       const mesh = new THREE.InstancedMesh(crossed, material, clumps.length);
       clumps.forEach(({ x, z, s, a, colour }, i) => {
-        dummy.position.set(x, groundY(x, z) - 0.04, z);
+        dummy.position.set(x, groundY(x, z, parent === groups.existing ? "existing" : "proposed") - 0.04, z);
         dummy.rotation.set(0, a, 0);
         dummy.scale.setScalar(s);
         dummy.updateMatrix();
@@ -702,13 +913,21 @@ export function createForeshoreScene(
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       parent.add(mesh);
+      plants.push(mesh);
+      return mesh;
     };
     add(both, scene);
     add(existingOnly, groups.existing);
+    add(proposedOnly, groups.proposed);
+    return add(replaced, scene);
   }
-  buildClumps();
+  /** Grass that heath takes over as it grows. show() sets how much of it is left. */
+  const replacedClumps = buildClumps();
+  const allReplaced = replacedClumps.count;
 
   // ── Coastal heath ─────────────────────────────────────────────────────────
+  /** Resizes each group of new plants to a stage of growth. */
+  const growing: ((stage: (typeof GROWTH)[Year]) => void)[] = [];
   /** Low, wind-clipped bushes: leaf cards over a dark core. */
   function buildHeath() {
     // A spray of small pale leaves. Each bush tints it.
@@ -770,6 +989,8 @@ export function createForeshoreScene(
         // Darker low down and inside, so each bush sits in its own shade.
         vert: `${roundNormals(-0.1, 1.1)}${sway(0.05, 1)}
           vC=vec3(mix(.34,1.25,smoothstep(.05,.85,position.y)))*mix(.7,1.,smoothstep(.7,1.,length(position)));`,
+        // From above, sunlit leaf tips would otherwise turn the whole slope yellow.
+        frag: "diffuseColor.rgb=mix(diffuseColor.rgb,dot(diffuseColor.rgb,vec3(.3,.59,.11))*vec3(.66,.95,.52),uFocus*.72);",
       },
     );
     const inside = patchMaterial(new THREE.MeshLambertMaterial(), "heath-core", {
@@ -780,7 +1001,7 @@ export function createForeshoreScene(
       [0.3, 0.3, 0.07], [0.42, 0.4, 0.1], [0.2, 0.25, 0.07], [0.13, 0.18, 0.055],
       [0.32, 0.36, 0.2], [0.5, 0.42, 0.13], [0.17, 0.2, 0.05],
     ];
-    type Bush = { x: number; z: number; r: number; h: number; a: number; colour: THREE.Color };
+    type Bush = { x: number; z: number; r: number; h: number; a: number; colour: THREE.Color; slow: boolean };
     const scatter = (
       count: number,
       box: [number, number, number, number],
@@ -805,8 +1026,11 @@ export function createForeshoreScene(
         const bush: Bush = {
           x, z, r, h: r * (0.62 + random() * 0.4), a: random() * 6.283,
           colour: new THREE.Color(red * light, green * light, blue * light),
+          slow: patch % palette.length === 2 || patch % palette.length === 3, // the dark green ones
         };
-        (random() < heathToday(x, z) ? kept : planted).push(bush);
+        const group = random() < heathToday(x, z) && !groundLift(x, z) ? kept : planted;
+        const hidesSign = SIGNS.some((sign) => Math.hypot(sign.at.x - x, sign.at.z - z) < r + 0.7);
+        if (!onPath(x, z, r * 1.25 + 0.6) && !hidesSign) group.push(bush);
         placed++;
       }
       return { kept, planted };
@@ -816,17 +1040,26 @@ export function createForeshoreScene(
       if (!bushes.length) return;
       for (const [geometry, material] of [[shape.leaves, foliage], [shape.core, inside]] as const) {
         const mesh = new THREE.InstancedMesh(geometry, material, bushes.length);
-        bushes.forEach(({ x, z, r, h, a, colour }, i) => {
-          dummy.position.set(x, groundY(x, z) - 0.12 * r, z);
-          dummy.rotation.set(0, a, 0);
-          dummy.scale.set(r, h, r);
-          dummy.updateMatrix();
-          mesh.setMatrixAt(i, dummy.matrix);
-          mesh.setColorAt(i, colour);
-        });
+        const ground = bushes.map(({ x, z }) => groundY(x, z));
+        const size = ({ fast, slow }: (typeof GROWTH)[Year]) => {
+          bushes.forEach((bush, i) => {
+            const [wide, high] = bush.slow ? slow : fast;
+            const r = bush.r * wide;
+            dummy.position.set(bush.x, ground[i] - 0.12 * r, bush.z);
+            dummy.rotation.set(0, bush.a, 0);
+            dummy.scale.set(r, bush.h * high, r);
+            dummy.updateMatrix();
+            mesh.setMatrixAt(i, dummy.matrix);
+          });
+          mesh.instanceMatrix.needsUpdate = true;
+        };
+        size(GROWTH[15]);
+        if (parent === groups.proposed) growing.push(size);
+        bushes.forEach(({ colour }, i) => mesh.setColorAt(i, colour));
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.frustumCulled = false;
         parent.add(mesh);
+        plants.push(mesh);
       }
     };
 
@@ -851,53 +1084,89 @@ export function createForeshoreScene(
   // ── Views ─────────────────────────────────────────────────────────────────
   // Both share one light, so each keeps its own shadow maps and swaps them in.
   const shadowMaps: Partial<Record<View, typeof sun.shadow.map>> = {};
+  /** Views whose shadows no longer match. They are redrawn the next time that view is. */
+  const stale = new Set<View>(["existing", "proposed"]);
+  let year: Year = 15;
 
   function show(view: View) {
     groups.existing.visible = view === "existing";
     groups.proposed.visible = view === "proposed";
     uniforms.uPlan.value = view === "proposed" ? 1 : 0;
+    uniforms.uGrown.value = view === "proposed" ? GROWTH[year].cover : 0;
+    replacedClumps.count = Math.round(allReplaced * (1 - uniforms.uGrown.value));
     sun.shadow.map = shadowMaps[view] ?? null;
-    if (maps && (overlay === "types" || overlay === "access")) uniforms.uPaint.value = maps.paint[overlay][view];
+    if (!maps || !painted) return;
+    uniforms.uTerrain.value = maps.terrain[view];
+    uniforms.uPaint.value = painted.maps[view];
   }
 
-  function prepareShadows(view: View) {
-    show(view);
-    renderer.shadowMap.needsUpdate = true;
-    renderer.render(scene, camera); // creates and fills sun.shadow.map
-    shadowMaps[view] = sun.shadow.map;
+  function redrawShadows() {
+    stale.add("existing").add("proposed");
+  }
+
+  function setYear(next: Year) {
+    if (next === year) return;
+    year = next;
+    growing.forEach((size) => size(GROWTH[year]));
+    stale.add("proposed");
+  }
+
+  function setSun(at: SunAt | null) {
+    placeSun(at);
+    redrawShadows();
   }
 
   // ── Overlays ──────────────────────────────────────────────────────────────
   let overlay: OverlayId = "none";
   let analysis: Promise<Analysis | null> | undefined;
   let maps: Analysis | null = null;
+  /** Only the overlay on screen is kept, because each one takes about 30 MB. */
+  let painted: { overlay: OverlayId; maps: Pair } | null = null;
+  const discardPainted = () => {
+    if (painted) Object.values(painted.maps).forEach((map) => map.dispose());
+    painted = null;
+    uniforms.uPaint.value = null; // or the next frame would load the old map again
+  };
 
   async function setOverlay(next: OverlayId) {
     overlay = next;
     if (next !== "none" && !maps) {
       analysis ??= analyse(() => disposed);
-      const ready = await analysis;
+      const ready = await analysis.catch((error: unknown) => {
+        analysis = undefined; // so that choosing an overlay again tries again
+        throw error;
+      });
       if (!ready || disposed) return;
       if (!maps) {
         maps = ready;
-        track(ready.terrain);
-        for (const pair of Object.values(ready.paint)) Object.values(pair).forEach(track);
-        uniforms.uTerrain.value = ready.terrain;
+        Object.values(ready.terrain).forEach(track);
       }
     }
     // The visitor may have picked another one while the maps were being made.
-    uniforms.uOver.value = { none: 0, types: 1, access: 1, slope: 2, elevation: 3 }[overlay];
+    if (overlay === "none") discardPainted();
+    else if (maps && painted?.overlay !== overlay) {
+      const fresh = maps.paint(overlay);
+      discardPainted();
+      painted = { overlay, maps: fresh };
+    }
+    const wasBare = isBare();
+    uniforms.uOver.value = OVERLAY_CODES[overlay];
+    if (isBare() === wasBare) return;
+    plants.forEach((plant) => (plant.visible = !isBare()));
+    showTiles();
+    // Shadows are drawn once and kept, so redraw them with or without the plants.
+    redrawShadows();
   }
 
   // ── Camera controls ───────────────────────────────────────────────────────
-  type Pose = { azimuth: number; polar: number; distance: number; target: THREE.Vector3 };
+  type Pose = { azimuth: number; polar: number; distance: number; target: THREE.Vector3; focus: number };
   /** Turns a viewpoint's eye and target into angles around the target. */
-  function poseOf({ eye, target }: Viewpoint): Pose {
+  function poseOf({ id, eye, target }: Viewpoint): Pose {
     const from = new THREE.Vector3(...eye);
     const to = new THREE.Vector3(...target);
     const arm = from.sub(to);
     const distance = arm.length();
-    return { azimuth: Math.atan2(arm.x, arm.z), polar: Math.acos(arm.y / distance), distance, target: to };
+    return { azimuth: Math.atan2(arm.x, arm.z), polar: Math.acos(arm.y / distance), distance, target: to, focus: id === "aerial" ? 1 : 0 };
   }
   let viewpoint = VIEWPOINTS[0];
   let home = poseOf(viewpoint);
@@ -921,6 +1190,7 @@ export function createForeshoreScene(
     orbit.azimuth = mix(flight.from.azimuth, home.azimuth, k);
     orbit.polar = mix(flight.from.polar, home.polar, k);
     orbit.distance = mix(flight.from.distance, home.distance, k);
+    orbit.focus = mix(flight.from.focus, home.focus, k);
     orbit.target.lerpVectors(flight.from.target, home.target, k);
     if (t === 1) flight = null;
   }
@@ -1003,7 +1273,8 @@ export function createForeshoreScene(
     const height = host.clientHeight;
     if (!width || !height) return;
     Object.assign(size, { width, height });
-    renderer.setPixelRatio(quality.pixelRatio);
+    const limit = Math.sqrt(MAX_PIXELS / (width * height));
+    renderer.setPixelRatio(Math.min(quality.pixelRatio, limit));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.fov = width < height * 1.1 ? 64 : 50;
@@ -1012,13 +1283,13 @@ export function createForeshoreScene(
 
   function placeCamera() {
     fly();
-    // A slow drift shows the scene is live. Skipped for reduced motion and the plan view.
+    // A slow drift shows the scene is live. Skipped for reduced motion and the aerial view.
     const still = reducedMotion || viewpoint.id === "aerial";
     const azimuth = orbit.azimuth + (still ? 0 : Math.sin(clock * 0.2) * 0.02);
-    // On portrait screens the plan view stands further back, and shifts to keep the stairs above the buttons.
-    const back = viewpoint.id === "aerial" ? clamp(1.25 / camera.aspect, 1, 1.45) : 1;
+    // On portrait screens the aerial view stands further back to fit the site in, and shifts it above the buttons.
+    const back = viewpoint.id === "aerial" ? clamp(1.25 / camera.aspect, 1, 1.75) : 1;
     const distance = orbit.distance * back;
-    aim.copy(orbit.target).setZ(orbit.target.z + (back - 1) * 36);
+    aim.copy(orbit.target).setZ(orbit.target.z + (back - 1) * 12);
     const across = distance * Math.sin(orbit.polar);
     camera.position.set(
       aim.x + across * Math.sin(azimuth),
@@ -1030,19 +1301,46 @@ export function createForeshoreScene(
       groundY(camera.position.x, camera.position.z) + 1.5,
     );
     camera.lookAt(aim);
+    uniforms.uFocus.value = outline.material.opacity = orbit.focus;
+    outline.visible = orbit.focus > 0;
     sky.position.copy(camera.position);
+  }
+
+  const spot = new THREE.Vector3();
+  let lastPlaces = "";
+  function reportPlaces() {
+    if (!onPlaces || (!orbit.focus && !lastPlaces)) return;
+    const labels = uniforms.uOver.value === OVERLAY_CODES[overlay] ? PLACES[overlay] : [];
+    camera.updateMatrixWorld();
+    const now: PlacesOnScreen = Array.from({ length: MAX_PLACES }, (_, i) => {
+      const label = labels[i];
+      if (!label || orbit.focus < 1) return null;
+      const { x, y } = spot.set(label.x, label.y ?? groundY(label.x, label.z) + 0.3, label.z).project(camera);
+      const across = (x + 1) / 2;
+      const wrongSide = label.only === "proposed" ? across < split : label.only === "existing" && across > split;
+      if (wrongSide || Math.abs(x) >= 1 || Math.abs(y) >= 1) return null;
+      return { text: label.text, across, down: (1 - y) / 2 };
+    });
+    const key = now.map((label) => label && `${label.text},${label.across},${label.down}`).join("|");
+    if (key !== lastPlaces) onPlaces(now);
+    lastPlaces = orbit.focus ? key : "";
+  }
+
+  function showTiles() {
+    for (const tile of tiles) {
+      const close = camera.position.distanceTo(tile.centre) < 8;
+      tile.near.visible = close && !isBare();
+      tile.far.visible = !close && !isBare();
+    }
   }
 
   function draw() {
     renderer.info.reset();
     placeCamera();
+    reportPlaces();
 
-    surrounds.visible = camera.position.y > 30;
-    for (const tile of tiles) {
-      const close = camera.position.distanceTo(tile.centre) < 8;
-      tile.near.visible = close;
-      tile.far.visible = !close;
-    }
+    surrounds.visible = viewpoint.id === "aerial" || camera.position.y > 30;
+    showTiles();
     uniforms.uT.value = clock;
 
     // Each side of the divider is drawn separately, so a full view costs one pass.
@@ -1056,7 +1354,9 @@ export function createForeshoreScene(
       if (width < 1) continue;
       renderer.setScissor(x, 0, width, size.height);
       show(view);
+      if (stale.delete(view)) renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
+      shadowMaps[view] = sun.shadow.map; // made by the first render
     }
     renderer.setScissorTest(false);
   }
@@ -1071,7 +1371,7 @@ export function createForeshoreScene(
     const fps = (rate.frames * 1000) / elapsed;
     onFrameRate?.({
       fps,
-      sharpness: quality.pixelRatio / startRatio,
+      sharpness: renderer.getPixelRatio() / startRatio,
       grass: quality.blades / MAX_BLADES,
       triangles: renderer.info.render.triangles,
       drawCalls: renderer.info.render.calls,
@@ -1082,7 +1382,7 @@ export function createForeshoreScene(
     if (rate.slow < 2) return;
     rate.slow = 0;
     if (quality.pixelRatio > 0.75) {
-      quality.pixelRatio = Math.max(0.75, quality.pixelRatio * 0.8);
+      quality.pixelRatio = Math.max(0.75, renderer.getPixelRatio() * 0.8);
       resize();
     } else if (quality.blades > 10_000) {
       quality.blades = Math.max(10_000, quality.blades * 0.6);
@@ -1090,8 +1390,25 @@ export function createForeshoreScene(
     }
   }
 
+  function stop(error?: unknown) {
+    pause();
+    started = false;
+    onFailure?.(error);
+  }
+  /** Stops the scene on the first error, rather than repeating it every frame. */
+  function guard(work: () => void) {
+    try {
+      work();
+    } catch (error) {
+      stop(error);
+    }
+  }
+
   function tick(now: number) {
     frame = requestAnimationFrame(tick);
+    guard(() => step(now));
+  }
+  function step(now: number) {
     clock += Math.min(now - (previousTime || now), 100) / 1000;
     previousTime = now;
     // Before drawing: a quality change clears the canvas, and must be redrawn at once.
@@ -1115,13 +1432,13 @@ export function createForeshoreScene(
   };
   const onLost = (e: Event) => {
     e.preventDefault();
-    pause();
-    started = false;
-    onContextLost?.();
+    stop();
   };
   const resizeObserver = new ResizeObserver(() => {
-    resize();
-    if (started) draw(); // resizing clears the canvas
+    guard(() => {
+      resize();
+      if (started) draw(); // resizing clears the canvas
+    });
   });
   document.addEventListener("visibilitychange", onVisibility);
   canvas.addEventListener("webglcontextlost", onLost);
@@ -1148,6 +1465,7 @@ export function createForeshoreScene(
     });
     shadowMaps.existing?.dispose();
     shadowMaps.proposed?.dispose();
+    discardPainted();
     disposables.forEach((item) => item.dispose());
     renderer.dispose();
     renderer.forceContextLoss();
@@ -1159,8 +1477,6 @@ export function createForeshoreScene(
     applyBladeCount();
     resize();
     placeCamera();
-    prepareShadows("existing");
-    prepareShadows("proposed");
     draw();
     started = true;
     play();
@@ -1174,5 +1490,5 @@ export function createForeshoreScene(
     wheelZooms = on;
   };
 
-  return { ready, setSplit, setViewpoint, setOverlay, setWheelZooms, dispose };
+  return { ready, setSplit, setViewpoint, setOverlay, setYear, setSun, setWheelZooms, dispose };
 }

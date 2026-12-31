@@ -2,6 +2,7 @@
 
 import * as THREE from "three";
 import { OVERLAY } from "./analysis";
+import { FOCUS } from "./focus";
 
 export const WIND = /* glsl */ `
 uniform float uT,uWind;
@@ -43,6 +44,8 @@ export type SkyUniforms = {
   hi: { value: THREE.Color };
   sc: { value: THREE.Color };
   uT: { value: number };
+  /** 0 is evening cloud, 1 is a bright midday sky. */
+  uDay: { value: number };
 };
 
 /** Overcast evening sky: long banks of cloud, lit pink from below near the sun. */
@@ -55,7 +58,7 @@ export const skyMaterial = (uniforms: SkyUniforms) =>
       varying vec3 d;
       void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: /* glsl */ `
-      varying vec3 d;uniform vec3 sunD,lo,hi,sc;uniform float uT;
+      varying vec3 d;uniform vec3 sunD,lo,hi,sc;uniform float uT,uDay;
       ${NOISE}
       float cloud(vec2 p){return n2(p)*.5+n2(p*2.1+7.)*.27+n2(p*4.3)*.15+n2(p*9.1)*.08;}
       void main(){
@@ -65,8 +68,8 @@ export const skyMaterial = (uniforms: SkyUniforms) =>
         float a=cloud(p),b=cloud(p+vec2(.12,.3));
         float cover=smoothstep(.30,.60,a)*smoothstep(.01,.13,h);
         float lit=clamp((b-a)*3.2+.5,0.,1.);
-        vec3 shade=mix(vec3(.235,.225,.33),vec3(.98,.70,.66),lit*lit);
-        c=mix(c,shade,cover*.9);
+        vec3 shade=mix(mix(vec3(.235,.225,.33),vec3(.50,.56,.66),uDay),mix(vec3(.98,.70,.66),vec3(1.05,1.03,1.),uDay),lit*lit);
+        c=mix(c,shade,cover*mix(.9,.6,uDay));
         gl_FragColor=vec4(c,1.);${OUTPUT}
       }`,
   });
@@ -90,6 +93,7 @@ export const seaMaterial = (uniforms: SkyUniforms & Record<string, THREE.IUnifor
     fragmentShader: /* glsl */ `
       varying vec3 w;varying float vDepth;uniform vec3 sunD,lo,hi,sc;uniform float uT;
       ${NOISE}
+      ${FOCUS}
       ${OVERLAY}
       void main(){
         vec3 v=normalize(w-cameraPosition);float D=length(w-cameraPosition),k=1./(1.+D*.02);
@@ -99,6 +103,8 @@ export const seaMaterial = (uniforms: SkyUniforms & Record<string, THREE.IUnifor
         vec3 r=reflect(v,n);r.y=abs(r.y);
         float f=.03+.97*pow(1.-max(dot(-v,n),0.),5.);
         vec3 body=mix(vec3(.17,.27,.26),vec3(.035,.085,.115),smoothstep(.4,3.6,vDepth));
+        // From above there is less sky to reflect, so the water shows its own colour.
+        body=mix(body,mix(vec3(.13,.36,.34),vec3(.02,.13,.19),smoothstep(.4,4.4,vDepth)),uFocus);
         vec3 c=mix(body,mix(lo,hi,smoothstep(0.,.4,r.y)),clamp(f,0.,.62));
         c*=.9+.2*e;
 
@@ -108,13 +114,13 @@ export const seaMaterial = (uniforms: SkyUniforms & Record<string, THREE.IUnifor
         float lace=.45+.55*n2(p*vec2(1.5,1.5)+uT*.12)*(.6+.8*n2(p*4.3));
         float gaps=smoothstep(.22,.55,n2(vec2(p.x*.09+id*3.7,p.y*.09)));
         float breaker=smoothstep(0.,.07,x)*pow(1.-x,1.6)*gaps*smoothstep(58.,20.,q);
-        float wash=smoothstep(30.,3.,q)*(.42+.5*n2(p*.35-uT*.08));
+        float wash=smoothstep(30.,3.,q)*(.42+.5*n2(p*.35-uT*.08))*mix(1.,.3,uFocus);
         float edge=smoothstep(.09,.0,abs(vDepth-.05-.035*sin(uT*.5+p.x*.2)));
         float foam=clamp(max(breaker*1.15,wash)*lace*1.45+edge*.5,0.,.96);
         c=mix(c,vec3(.80,.84,.85),foam);
         c=mix(c,lo,smoothstep(90.,420.,D)*.8);
         float wet=smoothstep(0.,.05,vDepth+.03*sin(uT*.5+p.x*.2));
         gl_FragColor=vec4(c,wet*mix(.62,1.,max(foam,smoothstep(.05,.7,vDepth))));${OUTPUT}
-        gl_FragColor.rgb=overlayOn(gl_FragColor.rgb,w);
+        gl_FragColor.rgb=overlayOn(focusOn(gl_FragColor.rgb,w),w);
       }`,
   });
