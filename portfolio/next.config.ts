@@ -41,6 +41,12 @@ const nextConfig: NextConfig = {
   // loader in layout.tsx) on the build server, though local builds pass. Pinning
   // both to this folder keeps them aligned regardless of parent-dir lockfiles.
   outputFileTracingRoot: import.meta.dirname,
+  // Production builds use webpack. A stalled code download fails after a minute,
+  // not the default two, so the 3D viewer can offer to try again.
+  webpack: (config) => {
+    config.output.chunkLoadTimeout = 60_000;
+    return config;
+  },
   async redirects() {
     return [
       { source: "/case-study/blender-automation", destination: "/#work", permanent: false },
