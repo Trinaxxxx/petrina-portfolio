@@ -225,7 +225,7 @@ function TabletCard({ t }: { t: AiTool }) {
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      style={{ background: hovered ? "var(--pk-bg2)" : "var(--pk-bg)", transition: "background 0.2s", display: "flex", flexDirection: "column" }}
+      style={{ background: hovered ? "var(--pk-bg2)" : "var(--pk-bg)", transition: "background var(--dur-fast) var(--ease-out-quart)", display: "flex", flexDirection: "column" }}
     >
       <MediaGrid media={t.media} />
       <div style={{ padding: "1.75rem", display: "flex", flexDirection: "column", flex: 1 }}>
@@ -355,13 +355,13 @@ export default function AiToolsPage() {
         .at-tablet  { display: none; }
         .at-desktop { display: none; }
         .at-scroll::-webkit-scrollbar { display: none; }
-        .at-hint { transition: opacity 0.4s ease; pointer-events: none; }
-        .at-thumb { transition: width 0.2s, height 0.2s, opacity 0.2s, border-color 0.2s; }
+        .at-hint { transition: opacity var(--dur-mid) var(--ease-out-quart); pointer-events: none; }
+        .at-thumb { transition: transform var(--dur-glide) var(--ease-glide), opacity var(--dur-mid) var(--ease-out-quart), box-shadow var(--dur-mid) var(--ease-out-quart); }
         .at-left-btn {
           display: block; width: 100%; text-align: left;
           background: none; border: none; cursor: pointer;
           padding: 0.9rem 1rem 0.9rem 1.25rem;
-          transition: background 0.15s, color 0.15s;
+          transition: background var(--dur-fast) var(--ease-out-quart), color var(--dur-fast) var(--ease-out-quart);
           font-family: var(--pk-mono); font-size: 12px; letter-spacing: 0.04em;
           color: var(--pk-muted); line-height: 1.4;
         }
@@ -406,7 +406,6 @@ export default function AiToolsPage() {
             {aiTools.map((t, i) => {
               const hero = heroOf(t);
               const on = i === activeIndex;
-              const size = on ? "46px" : "38px";
               return (
                 <button
                   key={t.slug}
@@ -414,7 +413,7 @@ export default function AiToolsPage() {
                   onClick={() => scrollToCard(i)}
                   aria-label={`Go to ${t.title}`}
                   aria-current={on ? "true" : undefined}
-                  style={{ width: size, height: size, borderRadius: "9px", overflow: "hidden", padding: 0, cursor: "pointer", flexShrink: 0, position: "relative", background: "var(--pk-bg3)", border: on ? "2px solid var(--pk-copper)" : "0.5px solid var(--pk-border-accent)", opacity: on ? 1 : 0.65, display: "flex", alignItems: "center", justifyContent: "center" }}
+                  style={{ width: "42px", height: "42px", borderRadius: "9px", overflow: "hidden", padding: 0, cursor: "pointer", flexShrink: 0, position: "relative", background: "var(--pk-bg3)", border: 0, boxShadow: on ? "0 0 0 2px var(--pk-copper)" : "0 0 0 0.5px var(--pk-border-accent)", transform: on ? "none" : "scale(0.88)", opacity: on ? 1 : 0.65, display: "flex", alignItems: "center", justifyContent: "center" }}
                 >
                   {hero?.src ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -477,7 +476,7 @@ export default function AiToolsPage() {
       </div>
 
       {/* Desktop layout */}
-      <div className="at-desktop" style={{ borderTop: "0.5px solid var(--pk-border)", height: "calc(100vh - 60px)" }}>
+      <div className="at-desktop" style={{ borderTop: "0.5px solid var(--pk-border)", height: "calc(100svh - 60px)" }}>
         {/* Left panel */}
         <div style={{ width: "280px", flexShrink: 0, borderRight: "0.5px solid var(--pk-border)", overflowY: "auto", padding: "2.5rem 0" }}>
           <div style={{ height: "0.5px", background: "var(--pk-border)", margin: "0 1.25rem 0.5rem" }} />

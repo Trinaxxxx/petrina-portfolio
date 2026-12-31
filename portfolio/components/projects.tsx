@@ -6,6 +6,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Badge } from "@/components/ui/badge";
 import Lightbox from "@/components/Lightbox";
+import { glideEase } from "@/lib/glide";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -165,7 +166,7 @@ const protectMedia = {
 // narrow screens the `.fill-tile` CSS swaps to a fixed aspect ratio.
 function FillTile({ item }: { item: MediaItem }) {
   const [failed, setFailed] = useState(false);
-  const [lightbox, setLightbox] = useState(false);
+  const [lightbox, setLightbox] = useState<HTMLElement | null>(null);
   const isPlaceholder = item.type === "placeholder" || !item.src || failed;
 
   if (isPlaceholder) {
@@ -206,7 +207,7 @@ function FillTile({ item }: { item: MediaItem }) {
           background: "var(--pk-bg)",
           transition: "border-color var(--dur-mid) var(--ease-out-expo)",
         }}
-        onClick={() => setLightbox(true)}
+        onClick={(e) => setLightbox(e.currentTarget)}
         title="Click to enlarge"
         onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--pk-border-accent)")}
         onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--pk-border)")}
@@ -221,7 +222,7 @@ function FillTile({ item }: { item: MediaItem }) {
           {...protectMedia}
         />
       </figure>
-      {lightbox && <Lightbox item={item} onClose={() => setLightbox(false)} />}
+      {lightbox && <Lightbox item={item} origin={lightbox} onClose={() => setLightbox(null)} />}
     </>
   );
 }
@@ -252,7 +253,7 @@ function FillGridMedia({ media }: { media: MediaItem[] }) {
 
 function MediaCard({ item }: { item: MediaItem }) {
   const [failed, setFailed] = useState(false);
-  const [lightbox, setLightbox] = useState(false);
+  const [lightbox, setLightbox] = useState<HTMLElement | null>(null);
   const isPlaceholder = item.type === "placeholder" || !item.src;
 
   // Each tile avoids breaking across masonry columns and renders at the
@@ -293,7 +294,7 @@ function MediaCard({ item }: { item: MediaItem }) {
       <figure
         className="pk-media"
         style={{ ...tileStyle, margin: 0, marginBottom: "8px", cursor: "zoom-in", transition: "border-color var(--dur-mid) var(--ease-out-expo)" }}
-        onClick={() => setLightbox(true)}
+        onClick={(e) => setLightbox(e.currentTarget)}
         title="Click to enlarge"
         onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--pk-border-accent)")}
         onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--pk-border)")}
@@ -312,7 +313,7 @@ function MediaCard({ item }: { item: MediaItem }) {
           />
         )}
       </figure>
-      {lightbox && <Lightbox item={item} onClose={() => setLightbox(false)} />}
+      {lightbox && <Lightbox item={item} origin={lightbox} onClose={() => setLightbox(null)} />}
     </>
   );
 }
@@ -321,7 +322,7 @@ function MediaCard({ item }: { item: MediaItem }) {
 // to match the image's height. Used for the Blender Automation project, whose
 // hero is a tall vertical UI panel.
 function TallRightMedia({ media }: { media: MediaItem[] }) {
-  const [lightbox, setLightbox] = useState(false);
+  const [lightbox, setLightbox] = useState<HTMLElement | null>(null);
   const [failed, setFailed] = useState(false);
 
   const hero = media[0];
@@ -395,7 +396,7 @@ function TallRightMedia({ media }: { media: MediaItem[] }) {
               background: "var(--pk-bg)",
               transition: "border-color var(--dur-mid) var(--ease-out-expo)",
             }}
-            onClick={() => setLightbox(true)}
+            onClick={(e) => setLightbox(e.currentTarget)}
             title="Click to enlarge"
             onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--pk-border-accent)")}
             onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--pk-border)")}
@@ -411,7 +412,7 @@ function TallRightMedia({ media }: { media: MediaItem[] }) {
               {...protectMedia}
             />
           </figure>
-          {lightbox && <Lightbox item={hero} onClose={() => setLightbox(false)} />}
+          {lightbox && <Lightbox item={hero} origin={lightbox} onClose={() => setLightbox(null)} />}
         </>
       )}
     </div>
@@ -463,6 +464,7 @@ export default function Projects() {
 
     const ctx = gsap.context(() => {
       if (!reduced) {
+        const ease = glideEase();
         // Distinct gesture from the rest of the site: the card does a quick, clean
         // fade (no blur), while the render wipes in from the left via clip-path, 
         // an image-reveal, not the staggered blur-fade used elsewhere.
@@ -475,8 +477,8 @@ export default function Projects() {
             start: "top 82%",
             once: true,
             onEnter: () => {
-              gsap.to(card, { autoAlpha: 1, y: 0, duration: 0.55, ease: "power3.out" });
-              if (media) gsap.to(media, { clipPath: "inset(0 0% 0 0)", duration: 0.9, ease: "power4.inOut" });
+              gsap.to(card, { autoAlpha: 1, y: 0, duration: 0.55, ease });
+              if (media) gsap.to(media, { clipPath: "inset(0 0% 0 0)", duration: 0.9, ease });
             },
           });
         });
@@ -715,7 +717,7 @@ export default function Projects() {
                       color: "var(--pk-muted)",
                       textDecoration: "none",
                       letterSpacing: "0.06em",
-                      transition: "color 0.2s",
+                      transition: "color var(--dur-fast) var(--ease-out-quart)",
                     }}
                     onMouseEnter={(e) => (e.currentTarget.style.color = "var(--pk-text)")}
                     onMouseLeave={(e) => (e.currentTarget.style.color = "var(--pk-muted)")}
@@ -736,7 +738,7 @@ export default function Projects() {
           column-gap: 8px;
         }
         /* Media hover-zoom, the render eases up within its fixed frame. */
-        .pk-media img { transition: transform var(--dur-slow) var(--ease-out-expo); will-change: transform; }
+        .pk-media img { transition: transform var(--dur-glide) var(--ease-glide); }
         @media (hover: hover) {
           .pk-media:hover img { transform: scale(1.045); }
         }

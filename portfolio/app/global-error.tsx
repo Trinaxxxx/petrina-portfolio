@@ -30,7 +30,7 @@ export default function GlobalError({
       <body style={{ margin: 0, background: INK, color: ALABASTER }}>
         <main
           style={{
-            minHeight: "100vh",
+            minHeight: "100svh",
             display: "flex",
             flexDirection: "column",
             justifyContent: "center",

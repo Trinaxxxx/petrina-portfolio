@@ -1,22 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import Lightbox from "@/components/Lightbox";
+import { useScrollProgress } from "@/lib/motion";
 import { polymind, type PmFeature, type PmNode } from "@/lib/polymind";
 
 // ─── Nav (mirrors the PipelineX case-study nav) ──────────────────────────────
 function PolyMindNav() {
-  const [scrollPct, setScrollPct] = useState(0);
-  useEffect(() => {
-    const onScroll = () => {
-      const { scrollTop, scrollHeight, clientHeight } = document.documentElement;
-      const max = scrollHeight - clientHeight;
-      setScrollPct(max > 0 ? scrollTop / max : 0);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  const progressRef = useRef<HTMLDivElement>(null);
+  useScrollProgress(progressRef);
 
   const links = [
     { href: "/ai-tools", label: "AI tooling" },
@@ -53,7 +46,7 @@ function PolyMindNav() {
                 href={l.href}
                 target={"external" in l ? "_blank" : undefined}
                 rel={"external" in l ? "noopener noreferrer" : undefined}
-                style={{ color: "var(--pk-muted)", textDecoration: "none", fontSize: "13px", letterSpacing: "0.04em", transition: "color 0.2s" }}
+                style={{ color: "var(--pk-muted)", textDecoration: "none", fontSize: "13px", letterSpacing: "0.04em", transition: "color var(--dur-fast) var(--ease-out-quart)" }}
                 onMouseEnter={(e) => (e.currentTarget.style.color = "var(--pk-text)")}
                 onMouseLeave={(e) => (e.currentTarget.style.color = "var(--pk-muted)")}
               >
@@ -64,8 +57,8 @@ function PolyMindNav() {
         </ul>
       </nav>
       <div style={{ position: "fixed", right: "20px", top: "50%", transform: "translateY(-50%)", zIndex: 50, pointerEvents: "none" }}>
-        <div style={{ width: "2px", height: "120px", background: "rgba(219,220,219,0.12)", borderRadius: "2px", position: "relative" }}>
-          <div style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", background: "var(--pk-accent)", borderRadius: "2px", transition: "transform 0.08s linear", transformOrigin: "top", transform: `scaleY(${scrollPct})` }} />
+        <div ref={progressRef} style={{ width: "2px", height: "120px", background: "rgba(219,220,219,0.12)", borderRadius: "2px", position: "relative" }}>
+          <div style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", background: "var(--pk-accent)", borderRadius: "2px", transformOrigin: "top", transform: "scaleY(var(--p, 0))" }} />
         </div>
       </div>
     </>
@@ -88,12 +81,12 @@ function h2Style(): React.CSSProperties {
 
 // Clickable image frame that opens the lightbox.
 function Figure({ src, alt, caption, maxWidth }: { src: string; alt: string; caption?: string; maxWidth?: string }) {
-  const [lightbox, setLightbox] = useState(false);
+  const [lightbox, setLightbox] = useState<HTMLElement | null>(null);
   return (
     <>
       <figure
         className="pm-media"
-        onClick={() => setLightbox(true)}
+        onClick={(e) => setLightbox(e.currentTarget)}
         title="Click to enlarge"
         style={{ margin: 0, maxWidth, cursor: "zoom-in", border: "0.5px solid var(--pk-border)", borderRadius: "2px", overflow: "hidden", background: "var(--pk-bg3)", transition: "border-color var(--dur-mid, 0.3s) var(--ease-out-expo, ease)" }}
         onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--pk-border-accent)")}
@@ -107,7 +100,7 @@ function Figure({ src, alt, caption, maxWidth }: { src: string; alt: string; cap
           </figcaption>
         )}
       </figure>
-      {lightbox && <Lightbox item={{ src, alt }} onClose={() => setLightbox(false)} />}
+      {lightbox && <Lightbox item={{ src, alt }} origin={lightbox} onClose={() => setLightbox(null)} />}
     </>
   );
 }
@@ -174,7 +167,7 @@ export default function PolyMindPage() {
   return (
     <>
       <style>{`
-        .pm-media img { transition: transform var(--dur-slow, 0.6s) var(--ease-out-expo, ease); will-change: transform; }
+        .pm-media img { transition: transform var(--dur-glide) var(--ease-glide); }
         @media (hover: hover) { .pm-media:hover img { transform: scale(1.03); } }
         @media (prefers-reduced-motion: reduce) { .pm-media img { transition: none; } .pm-media:hover img { transform: none; } }
         @media (max-width: 860px) {
@@ -194,7 +187,7 @@ export default function PolyMindPage() {
       {/* Hero */}
       <section style={{ paddingTop: "clamp(7rem, 14vh, 10rem)", paddingBottom: "clamp(3rem, 6vw, 4.5rem)", paddingLeft: "clamp(1.25rem, 5vw, 3rem)", paddingRight: "clamp(1.25rem, 5vw, 3rem)", maxWidth: "1200px", margin: "0 auto" }}>
         <div style={{ fontFamily: "var(--pk-mono)", fontSize: "11px", letterSpacing: "0.1em", color: "rgba(219,220,219,0.45)", marginBottom: "1.5rem", display: "flex", gap: "0.5rem", alignItems: "center" }}>
-          <Link href="/#work" style={{ color: "rgba(219,220,219,0.45)", textDecoration: "none", transition: "color 0.2s" }} onMouseEnter={(e) => (e.currentTarget.style.color = "var(--pk-copper)")} onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(219,220,219,0.45)")}>← Portfolio</Link>
+          <Link href="/#work" style={{ color: "rgba(219,220,219,0.45)", textDecoration: "none", transition: "color var(--dur-fast) var(--ease-out-quart)" }} onMouseEnter={(e) => (e.currentTarget.style.color = "var(--pk-copper)")} onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(219,220,219,0.45)")}>← Portfolio</Link>
           <span>/</span>
           <span style={{ color: "var(--pk-text)" }}>PolyMind</span>
         </div>

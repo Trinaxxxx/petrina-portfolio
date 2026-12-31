@@ -103,12 +103,17 @@ export default function VrFlipDeck({
     };
 
     const loop = () => {
-      posRef.current += (targetRef.current - posRef.current) * 0.14; // eased follow
+      const gap = targetRef.current - posRef.current;
+      const settled = Math.abs(gap) < 0.001;
+      posRef.current = settled ? targetRef.current : posRef.current + gap * 0.14; // eased follow
       apply();
-      raf = requestAnimationFrame(loop);
+      raf = settled ? 0 : requestAnimationFrame(loop); // rests until the next scroll
     };
 
-    const onScroll = () => compute();
+    const onScroll = () => {
+      compute();
+      if (!raf) raf = requestAnimationFrame(loop);
+    };
     const onResize = () => {
       compute();
       apply();
@@ -198,7 +203,7 @@ export default function VrFlipDeck({
             padding: "9px 12px",
             opacity: hintOn ? 1 : 0,
             transform: hintOn ? "translateY(0)" : "translateY(4px)",
-            transition: "opacity 0.6s ease, transform 0.6s ease",
+            transition: "opacity var(--dur-slow) var(--ease-out-quart), transform var(--dur-slow) var(--ease-glide)",
             pointerEvents: "none",
           }}
         >

@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { glideEase } from "@/lib/glide";
+import { prefersReducedMotion } from "@/lib/motion";
 gsap.registerPlugin(ScrollTrigger);
 
 const steps = [
@@ -18,9 +20,9 @@ export default function Process() {
 
   useEffect(() => {
     const cards = gridRef.current?.querySelectorAll<HTMLElement>(".step-card");
-    if (!cards?.length) return;
+    if (!cards?.length || prefersReducedMotion()) return;
 
-    gsap.set(cards, { y: 40, autoAlpha: 0 });
+    gsap.set(cards, { y: 24, autoAlpha: 0 });
 
     const trigger = ScrollTrigger.create({
       trigger: gridRef.current,
@@ -31,8 +33,8 @@ export default function Process() {
           y: 0,
           autoAlpha: 1,
           duration: 0.65,
-          stagger: 0.11,
-          ease: "power2.out",
+          stagger: 0.08,
+          ease: glideEase(),
         });
       },
     });

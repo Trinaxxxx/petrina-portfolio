@@ -116,20 +116,15 @@
   }
   html {
     scroll-behavior: smooth;
-    /* Fixed nav is 60px (nav.tsx) — keep anchor jumps and snap landings clear
-       of it so a section's top never hides under the bar. */
+    /* Keep the scrollbar's space reserved so the page doesn't shift sideways
+       when the lightbox locks scrolling or a page is too short to scroll. */
+    scrollbar-gutter: stable;
+    /* Fixed nav is 60px (nav.tsx) — keep anchor jumps clear of it so a section's
+       top never hides under the bar. */
     scroll-padding-top: 60px;
-    /* Proximity (not mandatory) so the pinned hero's scrub is never hijacked —
-       sections only settle to a clean top edge once you stop near one. */
-    scroll-snap-type: y proximity;
+    /* No scroll-snap on the page: it dragged visitors up to 200px backwards when
+       they paused near a section, which read as jitter. */
   }
-  /* Content sections land cleanly under the nav. The pinned hero (#walkthrough)
-     is deliberately excluded — it owns its own scrub track. */
-  #about, #work, #ai-work, #process, #achievements, #colophon, #contact {
-    scroll-snap-align: start;
-  }
-  /* (About also sets min-height: 100svh inline so it fills the screen — landing
-     on it shows only it, no hero sliver above or next heading peeking below.) */
   /* Headings share one rendering baseline — tight leading, balanced line breaks
      and optical-size selection — so every section title reads as one voice.
      Per-section inline sizes/weights still layer on top of this. */
@@ -173,16 +168,23 @@
 /* ── Micro-interaction utilities ─────────────────────────────────────────
    Shared hover/focus craft so links, arrows and frames across every section
    move with one easing and one timing. CSS-only (keyboard-accessible via
-   :focus-visible), no per-component JS handlers. */
+   :focus-visible), no per-component JS handlers.
+
+   Which curve to use: anything that MOVES (transform, clip-path) takes
+   --ease-glide, fast away then a long soft landing. Colour, border and opacity
+   take --ease-out-quart. Big moves run --dur-glide, small ones --dur-mid, and
+   leaving is always quicker than arriving. */
 
 /* Arrow link — the trailing glyph slides forward on hover/focus. */
 .pk-arrow { display: inline-flex; align-items: baseline; gap: 0.4em; }
 .pk-arrow-glyph {
   display: inline-block;
-  transition: transform var(--dur-mid) var(--ease-out-expo);
+  transition: transform var(--dur-mid) var(--ease-glide);
 }
 .pk-arrow:hover .pk-arrow-glyph,
 .pk-arrow:focus-visible .pk-arrow-glyph { transform: translateX(5px); }
+.pk-arrow-back:hover .pk-arrow-glyph,
+.pk-arrow-back:focus-visible .pk-arrow-glyph { transform: translateX(-5px); }
 
 /* Animated underline — draws in from the left under nav/text links. */
 .pk-underline { position: relative; }
@@ -194,7 +196,7 @@
   background: currentColor;
   transform: scaleX(0);
   transform-origin: left center;
-  transition: transform var(--dur-mid) var(--ease-out-expo);
+  transition: transform var(--dur-mid) var(--ease-glide);
 }
 .pk-underline:hover::after,
 .pk-underline:focus-visible::after,
@@ -203,7 +205,7 @@
 
 /* Hover lift — a small, physical rise for interactive frames. */
 .pk-lift {
-  transition: transform var(--dur-mid) var(--ease-out-expo),
+  transition: transform var(--dur-mid) var(--ease-glide),
               border-color var(--dur-mid) var(--ease-out-expo),
               box-shadow var(--dur-mid) var(--ease-out-expo);
 }
@@ -220,7 +222,7 @@
   background: var(--pk-accent);
   transform: scaleX(0);
   transform-origin: left center;
-  transition: transform var(--dur-mid) var(--ease-out-quart);
+  transition: transform var(--dur-mid) var(--ease-glide);
   z-index: -1;
 }
 .pk-sweep:hover::before,

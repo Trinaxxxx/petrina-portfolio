@@ -85,7 +85,7 @@ export default function Achievements() {
           <div
             key={item.title}
             className="achievement-card"
-            style={{ background: "var(--pk-bg)", transition: "background 0.2s" }}
+            style={{ background: "var(--pk-bg)", transition: "background var(--dur-fast) var(--ease-out-quart)" }}
             onMouseEnter={(e) => (e.currentTarget.style.background = "var(--pk-bg2)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "var(--pk-bg)")}
           >

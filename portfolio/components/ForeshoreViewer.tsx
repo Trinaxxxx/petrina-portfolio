@@ -100,10 +100,13 @@ function isolate(keep: HTMLElement) {
     }
   }
   const root = document.documentElement;
-  const { overflow } = root.style;
+  const { overflow, scrollbarGutter } = root.style;
   root.style.overflow = "hidden";
+  // Fixed elements can't cover a reserved gutter, so release it while full screen.
+  root.style.scrollbarGutter = "auto";
   return () => {
     root.style.overflow = overflow;
+    root.style.scrollbarGutter = scrollbarGutter;
     quieted.forEach((el) => (el.inert = false));
   };
 }

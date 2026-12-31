@@ -8,7 +8,7 @@ import Lightbox from "@/components/Lightbox";
 
 function MediaCard({ item, wide }: { item: MediaItem; wide?: boolean }) {
   const [failed, setFailed] = useState(false);
-  const [lightbox, setLightbox] = useState(false);
+  const [lightbox, setLightbox] = useState<HTMLElement | null>(null);
   const isGif = item.type === "gif" || item.src.endsWith(".gif");
   const isPlaceholder = item.type === "placeholder" || !item.src || failed;
 
@@ -38,7 +38,7 @@ function MediaCard({ item, wide }: { item: MediaItem; wide?: boolean }) {
 
   return (
     <>
-      <div style={{ ...base, cursor: "zoom-in" }} onClick={() => setLightbox(true)} title="Click to enlarge">
+      <div style={{ ...base, cursor: "zoom-in" }} onClick={(e) => setLightbox(e.currentTarget)} title="Click to enlarge">
         {isGif ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={item.src} alt={item.alt} onError={() => setFailed(true)} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
@@ -46,7 +46,7 @@ function MediaCard({ item, wide }: { item: MediaItem; wide?: boolean }) {
           <Image src={item.src} alt={item.alt} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw" style={{ objectFit: "contain" }} onError={() => setFailed(true)} />
         )}
       </div>
-      {lightbox && <Lightbox item={item} onClose={() => setLightbox(false)} />}
+      {lightbox && <Lightbox item={item} origin={lightbox} onClose={() => setLightbox(null)} />}
     </>
   );
 }
@@ -189,7 +189,7 @@ function TabletCard({ b }: { b: Breakdown }) {
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      style={{ background: hovered ? "var(--pk-bg2)" : "var(--pk-bg)", transition: "background 0.2s", display: "flex", flexDirection: "column" }}
+      style={{ background: hovered ? "var(--pk-bg2)" : "var(--pk-bg)", transition: "background var(--dur-fast) var(--ease-out-quart)", display: "flex", flexDirection: "column" }}
     >
       <MediaGrid media={b.media} />
       <div style={{ padding: "1.75rem", display: "flex", flexDirection: "column", flex: 1 }}>
@@ -293,8 +293,8 @@ export default function TechnicalBreakdowns() {
         .tb-tablet  { display: none; }
         .tb-desktop { display: none; }
         .tb-scroll::-webkit-scrollbar { display: none; }
-        .tb-hint { transition: opacity 0.4s ease; pointer-events: none; }
-        .tb-thumb { transition: width 0.2s, height 0.2s, opacity 0.2s, border-color 0.2s; }
+        .tb-hint { transition: opacity var(--dur-mid) var(--ease-out-quart); pointer-events: none; }
+        .tb-thumb { transition: transform var(--dur-glide) var(--ease-glide), opacity var(--dur-mid) var(--ease-out-quart), box-shadow var(--dur-mid) var(--ease-out-quart); }
         @media (min-width: 641px) {
           .tb-mobile  { display: none; }
           .tb-tablet  { display: grid !important; }
@@ -325,7 +325,6 @@ export default function TechnicalBreakdowns() {
               const hero = heroOf(b);
               const on = i === activeIndex;
               const isGif = hero?.src?.endsWith(".gif");
-              const size = on ? "46px" : "38px";
               return (
                 <button
                   key={b.slug}
@@ -333,7 +332,7 @@ export default function TechnicalBreakdowns() {
                   onClick={() => scrollToCard(i)}
                   aria-label={`Go to ${b.title}`}
                   aria-current={on ? "true" : undefined}
-                  style={{ width: size, height: size, borderRadius: "9px", overflow: "hidden", padding: 0, cursor: "pointer", flexShrink: 0, position: "relative", background: "var(--pk-bg3)", border: on ? "2px solid var(--pk-copper)" : "0.5px solid var(--pk-border-accent)", opacity: on ? 1 : 0.65 }}
+                  style={{ width: "42px", height: "42px", borderRadius: "9px", overflow: "hidden", padding: 0, cursor: "pointer", flexShrink: 0, position: "relative", background: "var(--pk-bg3)", border: 0, boxShadow: on ? "0 0 0 2px var(--pk-copper)" : "0 0 0 0.5px var(--pk-border-accent)", transform: on ? "none" : "scale(0.88)", opacity: on ? 1 : 0.65 }}
                 >
                   {hero?.src && !isGif && (
                     <Image src={hero.src} alt="" fill sizes="46px" style={{ objectFit: "cover" }} />

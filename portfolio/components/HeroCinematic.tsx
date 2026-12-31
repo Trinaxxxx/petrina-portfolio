@@ -8,6 +8,7 @@ import { mediaUrl } from "@/lib/utils";
 import { useCinematicVideo } from "@/lib/useCinematicVideo";
 import VrFlipDeck from "@/components/VrFlipDeck";
 import ScrollReveal from "@/components/ScrollReveal";
+import { glideEase } from "@/lib/glide";
 
 /* The key moments the reduced-motion layout flips through, seven beats spread
    across the 156-frame walkthrough (entry → reveal → interior → final). Tune these
@@ -17,7 +18,7 @@ const VR_KEYS = [1, 27, 53, 79, 104, 130, 156];
 gsap.registerPlugin(ScrollTrigger);
 
 /* Temporarily hidden: the bento render gallery. Flip back to true to restore it
-   in both the cinematic timeline (Act 3/4) and the reduced-motion stacked layout.
+   in both the cinematic (as its own scene) and the reduced-motion stacked layout.
    (Parked here so it can be moved to its own section later.) */
 const SHOW_BENTO = false;
 
@@ -99,6 +100,18 @@ const bento = [
    "Collaborative design review". */
 const labels = ["Real-time environment production", "VR and web experiences", "AI-assisted pipeline development"];
 
+/* The hero as a list of scenes. `desktop` / `mobile` say how long each one holds, in
+   % of the screen height scrolled: these are the numbers to tune. CSS turns their
+   sum into the height of the section, so the page has its full length from the
+   first paint and a reload or Back lands exactly where the visitor was. */
+type Scene = { name: "intro" | "bento" | "pillar"; pillar: number; desktop: number; mobile: number };
+const SCENES: Scene[] = [
+  { name: "intro", pillar: -1, desktop: 90, mobile: 80 },
+  ...(SHOW_BENTO ? [{ name: "bento" as const, pillar: -1, desktop: 100, mobile: 100 }] : []),
+  ...labels.map((_, pillar) => ({ name: "pillar" as const, pillar, desktop: 70, mobile: 55 })),
+];
+const scrollLength = (size: "desktop" | "mobile") => SCENES.reduce((sum, scene) => sum + scene[size], 0);
+
 /* Skill chips beside the VR footage, the concrete competencies behind the pillars. */
 const skillChips = ["3D Environment Visualisation", "Real-Time Production", "VR + Web Experiences", "Collaborative Design Review", "AI-Assisted Pipelines"];
 
@@ -108,10 +121,12 @@ export default function HeroCinematic() {
 
   const heroVidWrapRef = useRef<HTMLDivElement>(null);
   const vrVidWrapRef = useRef<HTMLDivElement>(null);
+  const vrPictureRef = useRef<HTMLDivElement>(null);
   const textGroupRef = useRef<HTMLDivElement>(null);
   const eyebrowRef = useRef<HTMLParagraphElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const subheadRef = useRef<HTMLParagraphElement>(null);
+  const subheadWrapRef = useRef<HTMLDivElement>(null);
   const bentoRef = useRef<HTMLDivElement>(null);
   const labelsWrapRef = useRef<HTMLDivElement>(null);
 
@@ -125,11 +140,9 @@ export default function HeroCinematic() {
 
   const [reduced, setReduced] = useState(false);
 
-  // Which pillar headline is currently on stage (-1 = none). The pinned timeline
-  // flips this at each pillar's checkpoint; the active pillar is rendered as a
-  // freshly-keyed <ScrollReveal>, so remounting replays its word-by-word reveal
-  // in step with the scroll. (The timeline still owns the travel + lift-away.)
-  const [active, setActive] = useState(-1);
+  // How many times each pillar headline has come on stage. The count is the key of
+  // its <ScrollReveal>, so each arrival remounts it and replays the word cascade.
+  const [runs, setRuns] = useState(() => labels.map(() => 0));
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -162,164 +175,136 @@ export default function HeroCinematic() {
     }
 
     const textGroup = textGroupRef.current!;
-    const lines = [eyebrowRef.current!, titleRef.current!, subheadRef.current!];
+    // The subhead leaves via its wrapper: the scrub below owns the <p> itself, and
+    // no element may ever be moved by two animations at once.
+    const lines = [eyebrowRef.current!, titleRef.current!, subheadWrapRef.current!];
     const heroVidWrap = heroVidWrapRef.current!;
     const vrVidWrap = vrVidWrapRef.current!;
+    // Only the picture zooms. Zooming its full-screen gradient scrim as well made
+    // the browser repaint it, a visible freeze the first time the scene appeared.
+    const vrPicture = vrPictureRef.current!;
     const bentoEl = bentoRef.current; // null while SHOW_BENTO is false
-    const cells = bentoEl ? (Array.from(bentoEl.children) as HTMLElement[]) : [];
     const labelEls = Array.from(labelsWrapRef.current!.children) as HTMLElement[];
+    const staged = [...lines, heroVidWrap, vrVidWrap, vrPicture, ...labelEls, ...(bentoEl ? [bentoEl] : [])];
+
+    /* The stage sticks to the screen while the visitor scrolls through SCENES, and
+       scroll position alone decides which one is showing. Changing scene plays a
+       short timed transition from wherever things are right now, so any speed, any
+       direction and any interruption ends with exactly one scene on stage.
+       Scrolling itself is never blocked. */
+    const size = isMobile ? "mobile" : "desktop";
+    const total = scrollLength(size);
+    const sceneAt = (progress: number) => {
+      let edge = 0;
+      const i = SCENES.findIndex((scene) => progress * total < (edge += scene[size]));
+      return i < 0 ? SCENES.length - 1 : i;
+    };
+
+    const ease = glideEase();
+    const IN = 0.6;
+    const OUT = 0.35; // leaving is quicker than arriving
+    let current = 0;
+
+    const showScene = (next: number) => {
+      if (next === current) return;
+      const from = SCENES[current];
+      const to = SCENES[next];
+      const dir = next > current ? 1 : -1; // scrolling back plays the moves in reverse
+      current = next;
+
+      if ((from.name === "intro") !== (to.name === "intro")) {
+        const arriving = to.name === "intro";
+        gsap.to(lines, {
+          opacity: arriving ? 1 : 0,
+          y: arriving ? 0 : -40,
+          filter: arriving ? "blur(0px)" : "blur(8px)",
+          duration: arriving ? IN : OUT,
+          delay: arriving ? 0.15 : 0,
+          stagger: 0.07,
+          ease,
+          overwrite: true,
+        });
+      }
+
+      // The hero clip stays lit underneath until the next picture covers it, so
+      // the stage never drops to black between the two.
+      const heroOn = to.name === "intro";
+      gsap.to(heroVidWrap, {
+        autoAlpha: heroOn ? 1 : 0,
+        duration: heroOn || to.name === "pillar" ? 0 : IN,
+        delay: to.name === "pillar" ? 0.9 : 0,
+        overwrite: true,
+      });
+      const vrOn = to.name === "pillar";
+      if (vrOn !== (from.name === "pillar")) {
+        const move = { duration: vrOn ? 0.9 : IN, ease: "power2.out", overwrite: true };
+        gsap.to(vrVidWrap, { autoAlpha: vrOn ? 1 : 0, ...move });
+        gsap.to(vrPicture, { scale: vrOn ? 1 : 1.08, ...move });
+      }
+      if (bentoEl && (from.name === "bento") !== (to.name === "bento")) {
+        const on = to.name === "bento";
+        gsap.to(bentoEl, { opacity: on ? 1 : 0, y: on ? 0 : -60 * dir, duration: on ? IN : OUT, ease, overwrite: true });
+      }
+
+      labelEls.forEach((el, i) => {
+        if (i !== to.pillar) {
+          gsap.to(el, { opacity: 0, y: -36 * dir, duration: OUT, ease, overwrite: true });
+          return;
+        }
+        // Fully off stage: enter from the side being scrolled towards and replay the
+        // words. Still fading out from a quick reversal: just come back.
+        if (Number(gsap.getProperty(el, "opacity")) < 0.05) {
+          gsap.set(el, { y: 36 * dir });
+          setRuns((r) => r.map((n, k) => (k === i ? n + 1 : n)));
+        }
+        gsap.to(el, { opacity: 1, y: 0, duration: IN, delay: OUT * 0.6, ease, overwrite: true });
+      });
+    };
 
     const ctx = gsap.context(() => {
-      // ── Initial states ─────────────────────────────────────────────────────
-      // Eyebrow + title visible, anchored low. Subhead hidden just below it.
       // Content-bearing layers (subhead, bento, labels) use `opacity`, NOT
       // `autoAlpha`, so they never set visibility:hidden and stay in the
-      // accessibility tree even before the scrub reveals them. Only the
-      // decorative, aria-hidden video wrap keeps autoAlpha.
+      // accessibility tree before they are revealed. Only the video wraps, which
+      // are decorative, use autoAlpha.
       gsap.set(textGroup, { y: "14vh" });
       gsap.set(subheadRef.current, { opacity: 0, y: 28, filter: "blur(8px)" });
-      // Bento waits below the fold, blurred; VR stage hidden + slightly scaled.
-      if (bentoEl) {
-        gsap.set(bentoEl, { opacity: 0, yPercent: 60, filter: "blur(10px)" });
-        gsap.set(cells, { opacity: 0, y: 48, filter: "blur(8px)" });
-      }
-      gsap.set(vrVidWrap, { autoAlpha: 0, scale: 1.08 });
-      gsap.set(labelEls, { opacity: 0, y: 36, filter: "blur(8px)" });
+      gsap.set(vrVidWrap, { autoAlpha: 0 });
+      gsap.set(vrPicture, { scale: 1.08 });
+      gsap.set(labelEls, { opacity: 0, y: 36 });
+      if (bentoEl) gsap.set(bentoEl, { opacity: 0, y: 60 });
 
-      // Promote the layers that animate transform/opacity/filter under the
-      // scrub (notably the blurred bento) onto their own compositor layers for
-      // the duration of the pin. Cleared at the end of the timeline so we don't
-      // leave a dozen promoted layers sitting in memory once the hero is passed.
-      const animated = [textGroup, heroVidWrap, ...(bentoEl ? [bentoEl] : []), ...cells, vrVidWrap, ...labelEls, ...lines];
-      gsap.set(animated, { willChange: "transform, opacity, filter" });
-
-      const HOLD = 0.5; // dwell so each beat sits placed before the next begins
-      // The pillar captions (Act 5) travel over the VR footage one at a time.
-      // They get a much longer dwell than the other acts so each line sits on
-      // screen for a good stretch of scroll before the next arrives, otherwise
-      // they flick past too fast, especially on mouse-wheel / touch (big scroll
-      // steps) where the trackpad's finer steps hid it.
-      const PILLAR_HOLD = 1.9;
-
-      // Scroll progress (0…1) that rests on each pillar's dwell, filled in once
-      // the timeline is built (see below). The snap below reads this so a swipe
-      // settles ON a pillar instead of flying past it — that's the reading pause.
-      let pillarSnaps: number[] = [];
-
-      const tl = gsap.timeline({
-        defaults: { ease: "power3.out" },
-        scrollTrigger: {
-          trigger: section,
-          start: "top top",
-          // Shorter track when the bento acts are hidden, so the pin releases
-          // without dead scroll where those two acts used to sit.
-          end: SHOW_BENTO ? (isMobile ? "+=560%" : "+=760%") : (isMobile ? "+=300%" : "+=410%"),
-          pin: stage,
-          scrub: isMobile ? 0.6 : 1.1,
-          ...(isMobile ? {} : { anticipatePin: 1 }),
-          // When scrolling stops near a pillar, ease to rest exactly on its
-          // dwell so the caption holds on screen long enough to read, instead of
-          // coming and going inside a single trackpad swipe. Snap only engages
-          // within a pillar's neighbourhood (the function returns the raw value
-          // elsewhere), so Acts 1–4 and leaving the hero stay free-scrolling.
-          snap: {
-            snapTo: (value) => {
-              if (pillarSnaps.length === 0) return value;
-              let nearest = pillarSnaps[0];
-              for (const s of pillarSnaps) {
-                if (Math.abs(s - value) < Math.abs(nearest - value)) nearest = s;
-              }
-              const span = pillarSnaps.length > 1 ? pillarSnaps[1] - pillarSnaps[0] : 0.12;
-              return Math.abs(nearest - value) <= span * 0.7 ? nearest : value;
-            },
-            duration: { min: 0.25, max: 0.6 },
-            ease: "power2.inOut",
-            delay: 0.08,
-          },
-        },
+      const onScroll = (self: ScrollTrigger) => {
+        showScene(sceneAt(self.progress));
+        // The VR clip downloads only for someone actually scrolling through the hero
+        // (not a jump straight to #contact), and starts from frame 0 at its reveal.
+        // Both calls do nothing after the first time.
+        if (!self.isActive) return;
+        if (self.progress > 0.05) primeVr();
+        if (SCENES[current].name === "pillar") startVr();
+      };
+      ScrollTrigger.create({
+        trigger: section,
+        start: "top top",
+        end: () => `+=${section.offsetHeight - stage.offsetHeight}`,
+        onUpdate: onScroll,
+        onRefresh: onScroll,
+        // Keep these on their own compositor layers only while the hero is playing.
+        onToggle: (self) => gsap.set(staged, { willChange: self.isActive ? "transform, opacity" : "auto" }),
       });
 
-      // ── Act 1, subhead reveals, the text group lifts to position. ──────────
-      tl.to(textGroup, { y: 0, duration: 1.3, ease: "power2.inOut" });
-      tl.to(subheadRef.current, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<0.3");
-      tl.to({}, { duration: HOLD });
-
-      // ── Act 2, each line lifts up and dissolves; the hero video fades out
-      //    with them, so the bento arrives on the clean ink-black stage. ───────
-      tl.to(textGroup, { y: "-=120", duration: 1.6, ease: "power1.in" }, ">");
-      tl.to(lines, { opacity: 0, y: "-=36", filter: "blur(8px)", duration: 0.9, stagger: 0.45, ease: "power2.in" }, "<");
-      tl.to(heroVidWrap, { autoAlpha: 0, duration: 1.3, ease: "power2.inOut" }, "<0.5");
-      tl.to({}, { duration: HOLD });
-
-      // ── Act 3, the bento rises onto the clean stage (no video behind) and
-      //    floats gently upward as one, uniform, so spacing never collapses. ──
-      if (bentoEl) {
-        tl.to(bentoEl, { opacity: 1, yPercent: 0, filter: "blur(0px)", duration: 1.8, ease: "expo.out" }, ">");
-        tl.to(cells, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.3, stagger: 0.1, ease: "power3.out" }, "<0.1");
-        // One slow, shared upward glide (equal px for every cell), alive, never
-        // the broken look of cells drifting into each other.
-        tl.to(cells, { y: -26, duration: 5.5, ease: "none" }, "<");
-        tl.to({}, { duration: HOLD });
-
-        // ── Act 4, reverse waterfall: the cells lift fully up and out, bottom
-        //    rows first, cascading to the top, clearing the way for the VR video.
-        tl.to(cells, {
-          y: "-=150",
-          opacity: 0,
-          filter: "blur(8px)",
-          duration: 1.5,
-          ease: "power2.in",
-          stagger: { each: 0.14, from: "end" },
-        }, ">");
-        tl.to(bentoEl, { opacity: 0, duration: 1.0, ease: "power2.inOut" }, ">-0.4");
-      }
-      // The VR clip reveals here. With the bento hidden this follows Act 2
-      // directly (">"); with it shown it sits at the bento's final fade ("<").
-      tl.addLabel("vrReveal", bentoEl ? "<" : ">");
-      // Begin the (already-buffered) clip from frame 0 exactly as the stage
-      // reveals, so the viewer sees it from the start. Idempotent, so scrubbing
-      // back and forth across this point won't restart it.
-      tl.call(startVr, undefined, "vrReveal");
-      tl.to(vrVidWrap, { autoAlpha: 1, scale: 1, duration: 1.4, ease: "power2.inOut" }, "<");
-      tl.to({}, { duration: HOLD });
-
-      // ── Act 5, the pillars, hero-scale, reveal → hold → lift away. ──────────
-      // Each pillar's text is a <ScrollReveal> that mounts (and so replays its
-      // word cascade) when the timeline flips `active` to its index. The outer
-      // wrap still travels + lifts under the scrub, so the choreography is
-      // unchanged; only the per-word reveal is new.
-      labelEls.forEach((el, i) => {
-        tl.call(() => setActive(i), [], ">");
-        tl.to(el, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<");
-        // Mark the start of this pillar's dwell so the snap can rest on it.
-        tl.addLabel(`pillar${i}`);
-        tl.to({}, { duration: PILLAR_HOLD });
-        tl.to(el, { opacity: 0, y: -36, filter: "blur(8px)", duration: 0.9, ease: "power2.in" }, ">");
-      });
-
-      // ── Final beat on the footage before the pin releases. ──────────────────
-      tl.to({}, { duration: HOLD * 1.5 });
-
-      // Drop the compositor-layer promotions once the cinematic has fully played
-      // out, so the hero doesn't hold a dozen promoted layers for the rest of
-      // the page. (ScrollTrigger keeps the end state while scrolled past.)
-      tl.set(animated, { willChange: "auto" });
-
-      // ── Pre-warm the VR clip a beat before it reveals ────────────────────────
-      // Buffer the (deferred) clip ~2s of scrub before the reveal, never at 0, so
-      // page load fetches only the hero clip and the VR clip begins buffering once
-      // the visitor starts scrolling down. primeVr is idempotent.
-      const vrRevealAt = tl.labels.vrReveal ?? 0;
-      tl.call(primeVr, [], Math.max(0.5, vrRevealAt - 2));
-
-      // Timeline is fully built now, so its duration is final: convert each
-      // pillar's dwell-centre into a scroll-progress value for the snap above.
-      const total = tl.duration() || 1;
-      pillarSnaps = labelEls.map((_, i) => ((tl.labels[`pillar${i}`] ?? 0) + PILLAR_HOLD / 2) / total);
+      // Inside the intro, the headline lifts and the subhead arrives with the scroll.
+      gsap
+        .timeline({
+          defaults: { ease: "power2.out" },
+          scrollTrigger: { trigger: section, start: "top top", end: `+=${SCENES[0][size] * 0.55}%`, scrub: 0.5 },
+        })
+        .to(textGroup, { y: 0, duration: 1.3 })
+        .to(subheadRef.current, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1 }, "<0.3");
     }, section);
 
     return () => {
       stopHeroRetry();
+      gsap.killTweensOf(staged); // scene tweens are made outside the context
       ctx.revert();
     };
     // primeVr/startVr are stable useCallbacks, so this runs once.
@@ -421,14 +406,14 @@ export default function HeroCinematic() {
     );
   }
 
-  // ── Full motion: one pinned stage, five acts. ──────────────────────────────
+  // ── Full motion: one pinned stage, one scene at a time. ──────────────────────────────
   return (
-    <section id="walkthrough" ref={sectionRef} style={{ position: "relative", background: "var(--pk-bg)" }}>
+    <section id="walkthrough" ref={sectionRef} className="hero-track" style={{ position: "relative", background: "var(--pk-bg)" }}>
       <noscript>
-        <style>{`.sc-cell, .cine-sub, .cine-bento { opacity: 1 !important; }`}</style>
+        <style>{`.sc-cell, .cine-sub, .cine-bento { opacity: 1 !important; } .hero-track { height: auto !important; }`}</style>
       </noscript>
 
-      <div ref={stageRef} style={{ height: "100svh", overflow: "hidden", position: "relative", background: "var(--pk-bg)", display: "flex", flexDirection: "column" }}>
+      <div ref={stageRef} style={{ height: "100svh", overflow: "hidden", position: "sticky", top: 0, background: "var(--pk-bg)", display: "flex", flexDirection: "column" }}>
         {/* Hard rule (PC + mobile): the video stage begins at the bottom edge of
             the fixed nav, so the clip (and its HUD overlay) is never clipped or
             hidden behind the nav bar. NAV_H must match nav.tsx height (60px). */}
@@ -445,9 +430,11 @@ export default function HeroCinematic() {
         {/* VR footage stage, poster underlay + cross-fading clip + scrim. zIndex 1. */}
         {/* Starts hidden in the server HTML (matching the GSAP initial state), so
             the VR poster never flashes over the hero before hydration. */}
-        <div ref={vrVidWrapRef} style={{ position: "absolute", top: NAV_H, left: 0, right: 0, bottom: 0, zIndex: 1, background: "var(--pk-bg)", opacity: 0, visibility: "hidden", transform: "scale(1.08)" }}>
-          <div className="vr-poster" style={{ position: "absolute", inset: 0, backgroundImage: "url(/projects/hero-vr-poster.jpg)", backgroundSize: "cover", backgroundPosition: "center" }} aria-hidden="true" />
-          {vrVideoEl}
+        <div ref={vrVidWrapRef} style={{ position: "absolute", top: NAV_H, left: 0, right: 0, bottom: 0, zIndex: 1, background: "var(--pk-bg)", opacity: 0, visibility: "hidden" }}>
+          <div ref={vrPictureRef} style={{ position: "absolute", inset: 0, transform: "scale(1.08)" }}>
+            <div className="vr-poster" style={{ position: "absolute", inset: 0, backgroundImage: "url(/projects/hero-vr-poster.jpg)", backgroundSize: "cover", backgroundPosition: "center" }} aria-hidden="true" />
+            {vrVideoEl}
+          </div>
           <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: "linear-gradient(to bottom, rgba(16,20,30,0.30) 0%, rgba(16,20,30,0.12) 45%, rgba(16,20,30,0.55) 100%)" }} />
         </div>
 
@@ -477,14 +464,16 @@ export default function HeroCinematic() {
             <h1 ref={titleRef} style={{ fontSize: "clamp(2.75rem, 7vw, 5.5rem)", fontWeight: 400, letterSpacing: "-0.025em", lineHeight: 1.04, margin: "0 0 1.5rem", maxWidth: "820px", textWrap: "balance" } as React.CSSProperties}>
               Architecture, rendered in real time.
             </h1>
-            <p ref={subheadRef} className="cine-sub" style={{ opacity: 0, fontSize: "clamp(14px, 1.5vw, 17px)", color: "var(--pk-text)", lineHeight: 1.75, maxWidth: "560px", textWrap: "pretty", textShadow: "0 1px 10px rgba(16,20,30,0.85), 0 1px 3px rgba(16,20,30,0.8)" }}>
-              I turn Revit and CAD models into renders, animations and VR walkthroughs that help clients understand a building before it is built.
-            </p>
+            <div ref={subheadWrapRef}>
+              <p ref={subheadRef} className="cine-sub" style={{ opacity: 0, fontSize: "clamp(14px, 1.5vw, 17px)", color: "var(--pk-text)", lineHeight: 1.75, maxWidth: "560px", textWrap: "pretty", textShadow: "0 1px 10px rgba(16,20,30,0.85), 0 1px 3px rgba(16,20,30,0.8)" }}>
+                I turn Revit and CAD models into renders, animations and VR walkthroughs that help clients understand a building before it is built.
+              </p>
+            </div>
           </div>
         </div>
 
         {/* Bento, rises over the hero video. zIndex 2 (under text, over video).
-            Temporarily hidden via SHOW_BENTO; restore to re-enable Act 3/4. */}
+            Temporarily hidden via SHOW_BENTO; restore to re-enable its scene. */}
         {SHOW_BENTO && (
           <div style={{ position: "absolute", inset: 0, zIndex: 2, display: "flex", alignItems: "center", justifyContent: "center", padding: "clamp(6.5rem, 12vh, 9rem) clamp(1.5rem, 4vw, 3rem) clamp(2rem, 5vh, 3.5rem)", pointerEvents: "none" }}>
             <div className="sc-bento cine-bento" ref={bentoRef} style={{ opacity: 0, width: "100%", maxWidth: "1200px", height: "100%", maxHeight: "760px" }}>
@@ -504,11 +493,10 @@ export default function HeroCinematic() {
           {labels.map((l, i) => (
             <div key={l} style={{ opacity: 0, position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "7rem clamp(2rem, 5vw, 3rem) clamp(6.5rem, 15vh, 10rem)" }}>
               <div style={{ width: "100%", maxWidth: "1200px", margin: "0 auto" }}>
-                {/* Only the active pillar mounts, so remounting replays the
-                    word-by-word reveal in step with the scrub checkpoint. */}
-                {active === i && (
+                {/* Mounts on its first arrival; a new key replays the words. */}
+                {runs[i] > 0 && (
                   <ScrollReveal
-                    key={i}
+                    key={runs[i]}
                     mode="enter"
                     effect="fade"
                     baseRotation={0}
@@ -551,6 +539,8 @@ function SectionLabel({ index, title, note }: { index: string; title: string; no
 function SharedStyles() {
   return (
     <style>{`
+      .hero-track { height: ${100 + scrollLength("desktop")}svh; }
+      @media (max-width: 767px) { .hero-track { height: ${100 + scrollLength("mobile")}svh; } }
       .sc-bento {
         display: grid;
         grid-template-columns: repeat(4, 1fr);

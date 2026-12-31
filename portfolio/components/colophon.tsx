@@ -171,7 +171,7 @@ export default function Colophon() {
                   textDecoration: "none",
                   borderBottom: "0.5px solid var(--pk-copper)",
                   paddingBottom: "1px",
-                  transition: "opacity 0.2s",
+                  transition: "opacity var(--dur-fast) var(--ease-out-quart)",
                 }}
                 onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.7")}
                 onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { gsap } from "gsap";
@@ -8,23 +8,16 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import FadeContent from "@/components/FadeContent";
 import CountUp from "@/components/CountUp";
 import type { CaseStudy } from "@/lib/case-studies";
+import { glideEase } from "@/lib/glide";
+import { prefersReducedMotion, useScrollProgress } from "@/lib/motion";
 
 gsap.registerPlugin(ScrollTrigger);
 
 // ─── Nav ──────────────────────────────────────────────────────────────────────
 
 function CaseStudyNav() {
-  const [scrollPct, setScrollPct] = useState(0);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const { scrollTop, scrollHeight, clientHeight } = document.documentElement;
-      const max = scrollHeight - clientHeight;
-      setScrollPct(max > 0 ? scrollTop / max : 0);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  const progressRef = useRef<HTMLDivElement>(null);
+  useScrollProgress(progressRef);
 
   const links = [
     { href: "/#about", label: "About" },
@@ -80,7 +73,7 @@ function CaseStudyNav() {
                   textDecoration: "none",
                   fontSize: "13px",
                   letterSpacing: "0.04em",
-                  transition: "color 0.2s",
+                  transition: "color var(--dur-fast) var(--ease-out-quart)",
                 }}
                 onMouseEnter={(e) => (e.currentTarget.style.color = "var(--pk-text)")}
                 onMouseLeave={(e) => (e.currentTarget.style.color = "var(--pk-muted)")}
@@ -104,6 +97,7 @@ function CaseStudyNav() {
         }}
       >
         <div
+          ref={progressRef}
           style={{
             width: "2px",
             height: "120px",
@@ -118,24 +112,24 @@ function CaseStudyNav() {
               top: 0,
               left: 0,
               width: "100%",
-              height: `${scrollPct * 100}%`,
+              height: "100%",
+              transform: "scaleY(var(--p, 0))",
+              transformOrigin: "top",
               background: "var(--pk-accent)",
               borderRadius: "2px",
-              transition: "opacity 0.08s linear",
             }}
           />
           <div
             style={{
               position: "absolute",
               left: "50%",
-              top: `${scrollPct * 100}%`,
-              transform: "translate(-50%, -50%)",
+              top: 0,
+              transform: "translate(-50%, calc(-50% + var(--p, 0) * 120px))",
               width: "6px",
               height: "6px",
               borderRadius: "50%",
               background: "var(--pk-accent)",
               boxShadow: "0 0 8px rgba(185,208,199,0.5)",
-              transition: "top 0.08s linear",
             }}
           />
         </div>
@@ -177,31 +171,19 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 // ─── Main component ────────────────────────────────────────────────────────────
 
 export default function CaseStudyPage({ study }: { study: CaseStudy }) {
-  const heroContentRef = useRef<HTMLDivElement>(null);
   const processRef = useRef<HTMLDivElement>(null);
-
-  // Hero entrance
-  useEffect(() => {
-    if (!heroContentRef.current) return;
-    const els = heroContentRef.current.children;
-    gsap.fromTo(
-      els,
-      { y: 32, autoAlpha: 0 },
-      { y: 0, autoAlpha: 1, duration: 0.9, stagger: 0.12, ease: "power2.out", delay: 0.2 }
-    );
-  }, []);
 
   // Process cards stagger
   useEffect(() => {
     const cards = processRef.current?.querySelectorAll<HTMLElement>(".cs-process-card");
-    if (!cards?.length) return;
-    gsap.set(cards, { y: 40, autoAlpha: 0 });
+    if (!cards?.length || prefersReducedMotion()) return;
+    gsap.set(cards, { y: 24, autoAlpha: 0 });
     const trigger = ScrollTrigger.create({
       trigger: processRef.current,
       start: "top 78%",
       once: true,
       onEnter: () => {
-        gsap.to(cards, { y: 0, autoAlpha: 1, duration: 0.65, stagger: 0.13, ease: "power2.out" });
+        gsap.to(cards, { y: 0, autoAlpha: 1, duration: 0.65, stagger: 0.08, ease: glideEase() });
       },
     });
     return () => { trigger.kill(); gsap.killTweensOf(cards); };
@@ -211,6 +193,13 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
     <>
       <style>{`
         section[id] { scroll-margin-top: 80px; }
+        /* Hero copy rises into place. CSS, so it starts with the first paint
+           instead of showing, blinking out and returning once scripts load. */
+        .cs-hero-content > * { animation: cs-rise 0.7s var(--ease-glide) both; }
+        .cs-hero-content > :nth-child(2) { animation-delay: 60ms; }
+        .cs-hero-content > :nth-child(n + 3) { animation-delay: 120ms; }
+        @keyframes cs-rise { from { opacity: 0; transform: translateY(24px); } }
+        @media (prefers-reduced-motion: reduce) { .cs-hero-content > * { animation: none; } }
         .cs-stat-grid { display: flex; gap: 0; }
         .cs-stat-item { flex: 1; padding: 2.5rem 2rem; border-right: 0.5px solid var(--pk-border); }
         .cs-stat-item:last-child { border-right: none; }
@@ -293,7 +282,7 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
             style={{
               color: "rgba(219,220,219,0.45)",
               textDecoration: "none",
-              transition: "color 0.2s",
+              transition: "color var(--dur-fast) var(--ease-out-quart)",
             }}
             onMouseEnter={(e) => (e.currentTarget.style.color = "var(--pk-copper)")}
             onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(219,220,219,0.45)")}
@@ -306,7 +295,7 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
 
         {/* Content */}
         <div
-          ref={heroContentRef}
+          className="cs-hero-content"
           style={{
             position: "absolute",
             bottom: "5rem",
@@ -485,7 +474,7 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
               letterSpacing: "0.04em",
               color: "var(--pk-muted)",
               textDecoration: "none",
-              transition: "color 0.2s",
+              transition: "color var(--dur-fast) var(--ease-out-quart)",
             }}
             onMouseEnter={(e) => (e.currentTarget.style.color = "var(--pk-text)")}
             onMouseLeave={(e) => (e.currentTarget.style.color = "var(--pk-muted)")}
@@ -1190,21 +1179,16 @@ export default function CaseStudyPage({ study }: { study: CaseStudy }) {
       >
         <Link
           href="/#work"
+          className="pk-arrow pk-arrow-back"
           style={{
             fontFamily: "var(--pk-mono)",
             fontSize: "13px",
             color: "var(--pk-copper)",
             textDecoration: "none",
             letterSpacing: "0.06em",
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            transition: "gap 0.2s",
           }}
-          onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.gap = "0.85rem"; }}
-          onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.gap = "0.5rem"; }}
         >
-          ← Back to Portfolio
+          <span className="pk-arrow-glyph" aria-hidden="true">←</span> Back to Portfolio
         </Link>
 
         <div

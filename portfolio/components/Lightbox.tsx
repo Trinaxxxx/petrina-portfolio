@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { duration, easing, prefersReducedMotion } from "@/lib/motion";
 
 export type LightboxItem = {
   src: string;
@@ -11,12 +12,45 @@ export type LightboxItem = {
 
 type Props = {
   item: LightboxItem;
+  /** The tile that was clicked. Its image glides up into the viewer and back. */
+  origin?: HTMLElement | null;
   onClose: () => void;
 };
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 4;
 const HINT_KEY = "pk-zoom-hint-seen";
+
+/* Where the picture itself sits on screen. An object-fit: contain image is
+   smaller than its element, so measure the picture, not the letterbox. */
+function pictureRect(img: HTMLImageElement) {
+  const box = img.getBoundingClientRect();
+  if (getComputedStyle(img).objectFit !== "contain" || !img.naturalWidth) return box;
+  const fit = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+  const width = img.naturalWidth * fit;
+  const height = img.naturalHeight * fit;
+  return new DOMRect(box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height);
+}
+
+/* The clicked tile's own image, if it has loaded. */
+function tileImage(origin?: HTMLElement | null) {
+  const img = origin?.querySelector("img");
+  return img?.complete && img.naturalWidth ? img : null;
+}
+
+function setHidden(el: HTMLElement, hidden: boolean) {
+  el.style.visibility = hidden ? "hidden" : "";
+}
+
+/* The transform that makes `picture`, which sits inside `frame`, land on `tile`. */
+function moveOnto(tile: DOMRect, picture: DOMRect, frame: DOMRect) {
+  const mid = (r: DOMRect) => [r.x + r.width / 2, r.y + r.height / 2];
+  const [tx, ty] = mid(tile);
+  const [px, py] = mid(picture);
+  const [fx, fy] = mid(frame);
+  const s = tile.width / picture.width;
+  return `translate(${tx - fx - s * (px - fx)}px, ${ty - fy - s * (py - fy)}px) scale(${s})`;
+}
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -29,11 +63,26 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
    focal point so the content under the fingers/cursor stays put. Panning is
    a one-pointer drag once zoomed in, clamped so the image never drifts off
    its own frame. A one-time hint overlay teaches the gesture on first open.
+
+   Opening and closing: the clicked tile's image glides up into place and back
+   down again, so it reads as one picture moving. The already-loaded thumbnail
+   makes the trip and the full file replaces it once decoded. With no tile to
+   leave from (videos) it scales up slightly; with reduced motion it only fades.
    ───────────────────────────────────────────────────────────────────────── */
-export default function Lightbox({ item, onClose }: Props) {
+export default function Lightbox({ item, origin, onClose }: Props) {
   const backdropRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null); // the part that flies
+  const closing = useRef(false);
+  const closeTimer = useRef(0);
+
+  // Stands in for the full file until that has loaded.
+  const [thumbShape] = useState(() => {
+    const img = tileImage(origin);
+    return img && { src: img.currentSrc || img.src, ratio: img.naturalWidth / img.naturalHeight };
+  });
+  const [fullLoaded, setFullLoaded] = useState(!thumbShape);
 
   const isVideo =
     item.type === "video" || item.src.endsWith(".mp4") || item.src.endsWith(".webm");
@@ -56,11 +105,96 @@ export default function Lightbox({ item, onClose }: Props) {
 
   const isZoomed = tf.scale > 1.001;
 
+  // Callers pass a new onClose on every render; keep the latest without re-running effects.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
+
+  /* Fetch the full file while the thumbnail stands in for it. */
+  useEffect(() => {
+    if (!thumbShape) return;
+    let live = true;
+    const done = () => { if (live) setFullLoaded(true); };
+    const full = new window.Image();
+    full.src = item.src;
+    full.decode().then(done, done);
+    return () => { live = false; };
+  }, [thumbShape, item.src]);
+
+  /* Entrance. */
+  useLayoutEffect(() => {
+    const root = backdropRef.current;
+    const stage = stageRef.current;
+    const frame = frameRef.current;
+    if (!mounted || !root || !stage || !frame) return;
+
+    if (prefersReducedMotion()) {
+      root.animate([{ opacity: 0 }, { opacity: 1 }], 150);
+      return;
+    }
+    root.querySelectorAll(".pk-lb-chrome").forEach((el) =>
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration("--dur-mid"), easing: easing("--ease-out-quart") }));
+
+    const glide = { duration: duration("--dur-glide"), easing: easing("--ease-glide") };
+    const img = imgRef.current;
+    const thumb = tileImage(origin);
+    if (!thumb || !img) {
+      frame.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], glide);
+      return;
+    }
+    const from = moveOnto(pictureRect(thumb), img.getBoundingClientRect(), frame.getBoundingClientRect());
+    setHidden(thumb, true); // the picture has left its tile
+    stage.style.overflow = "visible"; // let it travel outside the stage
+    const flight = frame.animate([{ transform: from }, { transform: "none" }], glide);
+    flight.onfinish = () => { if (!closing.current) stage.style.overflow = "hidden"; };
+    return () => {
+      flight.cancel();
+      setHidden(thumb, false);
+    };
+  }, [mounted, origin]);
+
+  /* Exit, quicker than the entrance, from wherever the picture is right now
+     (still opening, zoomed in or panned). A timer ends it rather than the
+     animation, so a background tab can't leave the viewer stuck open. */
+  const requestClose = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    const root = backdropRef.current;
+    const stage = stageRef.current;
+    const frame = frameRef.current;
+    if (!root || !stage || !frame) return onCloseRef.current();
+
+    const reduced = prefersReducedMotion();
+    const time = reduced ? 150 : duration("--dur-mid");
+    root.style.pointerEvents = "none";
+    if (reduced) {
+      root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: time, fill: "forwards" });
+    } else {
+      root.querySelectorAll(".pk-lb-chrome").forEach((el) =>
+        el.animate([{ opacity: 0 }], { duration: time, easing: easing("--ease-out-quart"), fill: "forwards" }));
+      const glide: KeyframeAnimationOptions = { duration: time, easing: easing("--ease-glide"), fill: "forwards" };
+      const img = imgRef.current;
+      const thumb = tileImage(origin);
+      if (thumb?.isConnected && img) {
+        const now = getComputedStyle(frame).transform;
+        frame.getAnimations().forEach((a) => a.cancel());
+        setHidden(thumb, true);
+        stage.style.overflow = "visible";
+        const to = moveOnto(pictureRect(thumb), img.getBoundingClientRect(), frame.getBoundingClientRect());
+        frame.animate([{ transform: now }, { transform: to }], glide);
+      } else {
+        frame.animate([{ opacity: 0, transform: "scale(0.96)" }], glide);
+      }
+    }
+    closeTimer.current = window.setTimeout(() => onCloseRef.current(), time);
+  }, [origin]);
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
   /* Esc/Backspace to close, lock page scroll, detect input type + hint state. */
   useEffect(() => {
     setMounted(true);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" || e.key === "Backspace") onClose();
+      if (e.key === "Escape" || e.key === "Backspace") requestClose();
     };
     document.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
@@ -80,7 +214,7 @@ export default function Lightbox({ item, onClose }: Props) {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [onClose, isImage]);
+  }, [requestClose, isImage]);
 
   const dismissHint = useCallback(() => {
     setShowHint((s) => {
@@ -237,7 +371,7 @@ export default function Lightbox({ item, onClose }: Props) {
     <div
       ref={backdropRef}
       onClick={(e) => {
-        if (e.target === backdropRef.current) onClose();
+        if (e.target === backdropRef.current) requestClose();
       }}
       role="dialog"
       aria-modal="true"
@@ -248,19 +382,30 @@ export default function Lightbox({ item, onClose }: Props) {
         zIndex: 200,
         display: "flex",
         flexDirection: "column",
-        background: "rgba(16,20,30,0.94)",
-        backdropFilter: "blur(10px)",
-        WebkitBackdropFilter: "blur(10px)",
         // Respect notch / home indicator.
         paddingTop: "max(env(safe-area-inset-top), 0px)",
         paddingBottom: "max(env(safe-area-inset-bottom), 0px)",
       }}
     >
+      {/* The dark backdrop is its own layer so it can fade while the picture,
+          which never fades, moves over it. */}
+      <div
+        className="pk-lb-chrome"
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: "rgba(16,20,30,0.94)",
+          backdropFilter: "blur(10px)",
+          WebkitBackdropFilter: "blur(10px)",
+          pointerEvents: "none",
+        }}
+      />
+
       {/* Close, single, always-reachable control (clean UI). */}
       <button
-        onClick={onClose}
+        onClick={requestClose}
         aria-label="Close"
-        className="tap-target"
+        className="tap-target pk-lb-chrome"
         style={{
           position: "fixed",
           top: "max(env(safe-area-inset-top), 0.75rem)",
@@ -299,7 +444,7 @@ export default function Lightbox({ item, onClose }: Props) {
         <button
           onClick={resetZoom}
           aria-label="Fit to screen"
-          className="tap-target pk-lb-reset"
+          className="tap-target pk-lb-chrome pk-lb-reset"
           style={{
             position: "fixed",
             top: "max(env(safe-area-inset-top), 0.75rem)",
@@ -332,7 +477,7 @@ export default function Lightbox({ item, onClose }: Props) {
         ref={stageRef}
         onClick={(e) => {
           // Tapping the empty stage (not the media) closes.
-          if (e.target === stageRef.current) onClose();
+          if (e.target === stageRef.current) requestClose();
         }}
         style={{
           flex: 1,
@@ -347,6 +492,7 @@ export default function Lightbox({ item, onClose }: Props) {
       >
         {isVideo ? (
           <div
+            ref={frameRef}
             style={{ position: "relative", maxWidth: "min(94vw, 1200px)", width: "100%" }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -361,7 +507,7 @@ export default function Lightbox({ item, onClose }: Props) {
               onContextMenu={(e) => e.preventDefault()}
               style={{
                 width: "100%",
-                maxHeight: "80vh",
+                maxHeight: "80dvh",
                 display: "block",
                 borderRadius: "2px",
                 margin: "0 auto",
@@ -370,6 +516,7 @@ export default function Lightbox({ item, onClose }: Props) {
           </div>
         ) : (
           <div
+            ref={frameRef}
             onPointerDownCapture={onTapCapture}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
@@ -394,20 +541,26 @@ export default function Lightbox({ item, onClose }: Props) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               ref={imgRef}
-              src={item.src}
+              src={!fullLoaded && thumbShape ? thumbShape.src : item.src}
               alt={item.alt}
               draggable={false}
               onContextMenu={(e) => e.preventDefault()}
               style={{
                 maxWidth: "min(94vw, 1200px)",
-                maxHeight: "82vh",
+                maxHeight: "82dvh",
+                // Sized from the thumbnail's shape, so the picture is already
+                // full size before the big file arrives.
+                ...(thumbShape && {
+                  width: `min(94vw, 1200px, ${82 * thumbShape.ratio}dvh)`,
+                  aspectRatio: String(thumbShape.ratio),
+                }),
                 objectFit: "contain",
                 display: "block",
                 borderRadius: "2px",
                 transform: `translate(${tf.x}px, ${tf.y}px) scale(${tf.scale})`,
                 transformOrigin: "center center",
                 transition: animate
-                  ? "transform var(--dur-mid) var(--ease-out-expo)"
+                  ? "transform var(--dur-glide) var(--ease-glide)"
                   : "none",
                 willChange: "transform",
               }}
@@ -423,7 +576,9 @@ export default function Lightbox({ item, onClose }: Props) {
 
       {/* Caption, quiet bottom bar, out of the media's way. */}
       <p
+        className="pk-lb-chrome"
         style={{
+          position: "relative",
           flexShrink: 0,
           margin: 0,
           padding: "0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom))",
@@ -439,7 +594,7 @@ export default function Lightbox({ item, onClose }: Props) {
       </p>
 
       <style>{`
-        .pk-lb-hint { animation: pkHintIn var(--dur-slow) var(--ease-out-expo) both; }
+        .pk-lb-hint { animation: pkHintIn var(--dur-slow) var(--ease-out-quart) var(--dur-glide) both; }
         /* Stacked dark drop-shadows ring the stroke on every side, so the
            parchment arrow stays legible even over a bright sky. */
         .pk-lb-hint .pk-corner { position: absolute; display: block; color: var(--pk-copper);
